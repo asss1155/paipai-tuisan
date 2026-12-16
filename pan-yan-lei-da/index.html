@@ -15,8 +15,8 @@ background:
  radial-gradient(700px 500px at 50% 115%,rgba(255,209,102,.07),transparent 60%),
  linear-gradient(180deg,#0a1119,#070b10 40%)}
 ::selection{background:rgba(46,230,168,.35)}
-header{padding:26px 18px 6px;max-width:1120px;margin:auto}
-h1{font-size:34px;margin:0 0 6px;letter-spacing:.06em;font-weight:900;
+header{padding:14px 18px 2px;max-width:1120px;margin:auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:.06em;font-weight:900;
 background:linear-gradient(92deg,#eafff6 10%,var(--acc) 48%,var(--acc2) 90%);-webkit-background-clip:text;background-clip:text;color:transparent;
 filter:drop-shadow(0 4px 18px rgba(46,230,168,.25))}
 .sub{color:var(--mut);font-size:13.5px;max-width:860px}
@@ -25,6 +25,7 @@ nav{position:sticky;top:0;z-index:20;max-width:1120px;margin:auto;padding:8px 18
 background:linear-gradient(180deg,rgba(7,11,16,.92),rgba(7,11,16,.75));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 nav button{flex:0 0 auto}nav button,.btn{background:rgba(255,255,255,.04);color:var(--tx);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:15px;cursor:pointer;white-space:nowrap;transition:all .18s ease;font-family:inherit}
 nav button:hover,.btn:hover{border-color:rgba(46,230,168,.6);transform:translateY(-1px);box-shadow:0 6px 18px rgba(46,230,168,.15)}
+nav button.big{font-size:17px;font-weight:800;padding:10px 22px}
 nav button.on{background:linear-gradient(92deg,var(--acc),#25c98f);color:#04241a;font-weight:800;border-color:transparent;box-shadow:0 8px 24px rgba(46,230,168,.35)}
 main{max-width:1120px;margin:auto;padding:12px 18px 48px}
 .status{color:var(--mut);margin:12px 2px;font-size:14px}
@@ -131,41 +132,28 @@ table.live td{vertical-align:middle}
 </style>
 </head>
 <body>
-<header>
-<h1>盤眼雷達</h1>
-<div class="sub">打開就是即時滾球，每 30 秒更新比分與盤口；未開賽分開看。零輸入。</div>
-<div class="warnbox">⚠️ 只做分析，不連娛樂城、不自動下注、不保證獲利。</div>
-</header>
+<header><h1>盤眼雷達</h1><span class="sub">勝率未滿 50%・賠率 &lt;1.50 不報</span></header>
 <nav>
-<button data-tab="live" class="on">🔴 滾球</button>
-<button data-tab="nba">未開賽・🏀 籃球</button>
-<button data-tab="mlb">未開賽・⚾ 棒球</button>
-<button data-tab="soccer">未開賽・⚽ 足球</button>
+<button data-tab="live" class="on big">🔴 滾球進行中</button>
+<button data-tab="nba" class="big">未開賽</button>
+<button data-tab="soccer">⚽ 足球</button>
+<button data-tab="mlb">⚾ 棒球</button>
 <button data-tab="ledger">帳本</button>
 <button data-tab="backtest">回測</button>
-<button id="refresh" style="margin-left:auto">↻ 重新抓取</button>
+<button id="refresh" style="margin-left:auto">↻ 刷新</button>
 </nav>
 <main>
 <div class="status" id="status">載入中…</div>
 <div id="content"></div>
 </main>
-<details class="manual" id="manualBox">
-<summary>備用入口：打字輸入隊名／盤口，或上傳截圖辨識（預設已自動抓今日盤口，不用輸入）</summary>
-<div class="card">
-<h2>手動輸入（備用）</h2>
-<div class="small">貼上隊名（例：塞爾提克或 Boston Celtics）程式自己抓該隊賽事、近況、傷兵分析三盤；也可貼盤口文字，例：<br>
-讓分 主隊 -3.5 @1.91／讓分 客隊 +3.5 @1.91／大小分 大 218.5 @1.87／大小分 小 218.5 @1.95／獨贏 主隊 @1.62／獨贏 客隊 @2.40<br>
-截圖：上傳或在此區貼上（Ctrl+V）圖片，截圖辨識（OCR）後文字會填入下方，<b>請確認修正後再按分析</b>，不會直接用辨識結果下結論。</div>
-<textarea id="manualText" placeholder="輸入隊名，或貼上盤口文字…"></textarea>
+<details class="manual" id="manualBox"><summary>備用：打字／截圖分析</summary>
+<div class="card"><textarea id="manualText" placeholder="輸入隊名，或貼盤口文字"></textarea>
 <div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
 <button class="btn" id="manualGo">解析並分析</button>
-<label class="btn" for="ocrFile">上傳截圖辨識</label>
+<label class="btn" for="ocrFile">上傳截圖</label>
 <input type="file" id="ocrFile" accept="image/*" style="display:none">
-<span class="small" id="ocrStatus"></span>
-</div>
-<div id="manualResult"></div>
-</div>
-</details>
+<span class="small" id="ocrStatus"></span></div>
+<div id="manualResult"></div></div></details>
 <script>
 /*CORE-START*/
 // ===== 純計算函數（可抽出用 Node 測試）=====
@@ -584,7 +572,13 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const pct=(x,d=1)=>(x*100).toFixed(d)+"%";
 const fmtTime=iso=>new Date(iso).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false});
 const ymd=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
-async function getJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(r.status+" "+url); return r.json(); }
+const jsonCache=new Map();
+async function getJSON(url,ttl){ ttl=ttl==null?300000:ttl;
+  const hit=jsonCache.get(url); if(hit&&Date.now()-hit.t<ttl) return hit.d;
+  const ctl=new AbortController(); const tm=setTimeout(()=>ctl.abort(),8000);
+  try{ const r=await fetch(url,{signal:ctl.signal}); if(!r.ok) throw new Error(r.status+" "+url);
+    const d=await r.json(); jsonCache.set(url,{t:Date.now(),d}); return d;
+  }finally{ clearTimeout(tm); } }
 async function pool(items,n,fn){ const out=[]; let i=0;
   await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{ while(i<items.length){ const k=i++; out[k]=await fn(items[k]).catch(()=>null); } }));
   return out; }
@@ -620,9 +614,9 @@ function parseEspnEvents(data,leagueLabel,espnPath){
   }).filter(Boolean);
 }
 async function fetchUpcoming(espnPath,leagueLabel,days){
-  const dates=[null]; const now=new Date();
+  const dates=[]; const now=new Date();
   for(let i=0;i<=days;i++){ const d=new Date(now); d.setDate(d.getDate()+i); dates.push(ymd(d)); }
-  const datas=await pool(dates,4,dt=>getJSON(`https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?limit=100${dt?"&dates="+dt:""}`));
+  const datas=await pool(dates,6,dt=>getJSON(`https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?limit=100${dt?"&dates="+dt:""}`));
   const map=new Map();
   datas.forEach(d=>{ if(d) parseEspnEvents(d,leagueLabel,espnPath).forEach(e=>map.set(e.id,e)); });
   const horizon=Date.now()+days*864e5+12*36e5;
@@ -631,8 +625,8 @@ async function fetchUpcoming(espnPath,leagueLabel,days){
 }
 async function fetchPastForm(espnPath,pastDays){ // NBA/MLB：抓過去逐日比分建近況
   const dates=[]; const now=new Date();
-  for(let i=1;i<=pastDays;i++){ const d=new Date(now); d.setDate(d.getDate()-i); dates.push(ymd(d)); }
-  const datas=await pool(dates,6,dt=>getJSON(`https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?limit=100&dates=${dt}`));
+  for(let i=1;i<=Math.min(pastDays,14);i++){ const d=new Date(now); d.setDate(d.getDate()-i); dates.push(ymd(d)); }
+  const datas=await pool(dates,8,dt=>getJSON(`https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard?limit=100&dates=${dt}`,3600000));
   const byTeam={}; const games=[];
   datas.forEach(d=>{ if(!d) return; parseEspnEvents(d,"",espnPath).forEach(e=>{
     if(e.state!=="post"||e.home.score==null||e.away.score==null) return;
@@ -645,7 +639,7 @@ async function fetchPastForm(espnPath,pastDays){ // NBA/MLB：抓過去逐日比
 }
 async function fetchSoccerForm(sub,teamIds){ // 足球：逐隊 schedule
   const out={}; const gamesMap=new Map();
-  await pool(teamIds,6,async id=>{
+  await pool(teamIds,12,async id=>{
     const d=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/soccer/${sub.code}/teams/${id}/schedule`);
     out[id]=(d.events||[]).map(e=>{
       const comps=(e.competitions||[])[0]?.competitors||[];
@@ -685,9 +679,9 @@ async function fetchSummary(espnPath,eventId){
   }catch(e){ return null; }
 }
 async function fetchSummaries(games){ // 只抓 48 小時內開賽的場次（傷兵時效＋速度），其餘標未抓
-  const soon=games.filter(g=>new Date(g.date)-Date.now()<48*36e5);
+  const soon=games.filter(g=>new Date(g.date)-Date.now()<36*36e5);
   const out={};
-  await pool(soon,6,async g=>{ out[g.id]=await fetchSummary(g.espnPath,g.id); });
+  await pool(soon,10,async g=>{ out[g.id]=await fetchSummary(g.espnPath,g.id); });
   return out;
 }
 async function fetchInjuries(espnPath){
@@ -731,7 +725,7 @@ async function fetchBovada(path,filter){
       const d=await getJSON(`https://www.bovada.lv/services/sports/event/v2/events/A/description/${path}?marketFilterId=def&preMatchOnly=true&lang=en`);
       if(Array.isArray(d)) return parseBovadaEvents(d,filter);
     }catch(e){}
-    await new Promise(r=>setTimeout(r,900));
+    await new Promise(r=>setTimeout(r,300));
   }
   return null;
 }
@@ -1044,9 +1038,8 @@ function topEdges(analyses){
 }
 function topPicksHtml(analyses){
   const r=topEdges(analyses);
-  const head=`<div class="card topcard" id="topSection"><h2>⭐ 今日勝率最高幾邊（重點）（籃球／棒球／足球一起排序）</h2>
-    <div class="intro">🏀籃球 ⚽足球 ⚾棒球一起排序，只列模型勝率 ≥50% 且期望值為正的邊，低於 50% 不報。細節點卡片下方「看理由」展開。不保證勝率。</div>`;
-  if(!r.top.length) return head+`<div class="empty">目前無符合重點區條件的邊（全部不下或查證未齊全），不硬推。下方各場有完整分析與不下理由。</div></div>`;
+  const head=`<div class="card topcard" id="topSection"><h2>⭐ 精選（勝率最高）</h2>`;
+  if(!r.top.length) return head+`<div class="empty">目前無達標邊，不硬推。</div></div>`;
   const cards=r.top.map((e,i)=>`<div class="edge">
     <div class="topline"><span class="rank">#${i+1}</span>${sportTag(e.a)}<span class="pill">${esc(e.market.name)}</span></div>
     <div class="label">${esc(e.o.label)}</div>
@@ -1096,17 +1089,17 @@ function gameWrap(a,sport){
 ${gameCard(a,sport)}</details>`;
 }
 async function buildTab(tab){
-  let html="",count=0,recs=0; const analyses=[];
   const L=LEAGUES[tab];
   const subs=tab==="nba"?[{espn:L.espn,label:L.label,bovada:L.bovada}]
     :tab==="soccer"?L.subs.map(x=>({espn:`soccer/${x.code}`,label:x.label,code:x.code,bovLeague:x.bovLeague,bovCountry:x.bovCountry}))
     :L.subs;
-  const bovSoccer=tab==="soccer"?await fetchBovada("soccer",null):null;
-  for(const sub of subs){
-    const [games,injuries,bovada]=await Promise.all([
+  const bovSoccerP=tab==="soccer"?fetchBovada("soccer",null):Promise.resolve(null);
+  const parts=await Promise.all(subs.map(async sub=>{
+    const [games,injuries,bovada,bovSoccer]=await Promise.all([
       fetchUpcoming(sub.espn,sub.label,L.windowDays),
       fetchInjuries(sub.espn),
-      sub.bovada?fetchBovada(sub.bovada,null):Promise.resolve(null)]);
+      sub.bovada?fetchBovada(sub.bovada,null):Promise.resolve(null),
+      bovSoccerP]);
     let formByTeam;
     if(tab==="soccer"){
       const teamIds=[...new Set(games.flatMap(g=>[g.home.id,g.away.id]))];
@@ -1119,24 +1112,27 @@ async function buildTab(tab){
     }
     const summaries=await fetchSummaries(games);
     const bovLeague=tab==="soccer"?(bovSoccer?bovSoccer.filter(b=>b._league===sub.bovLeague&&b._country===sub.bovCountry):null):bovada;
-    let sec="",secRec=0;
+    let sec="",secRec=0; const analyses=[];
     for(const ev of games){
       const a=attachMovement(analyzeGame(ev,L.sport,{formByTeam,injuries,bovada:bovLeague,summaries}));
-      analyses.push(a); recordPick(a); count++;
-      const r=Object.values(a.picks).filter(x=>!x.pass).length; recs+=r; secRec+=r;
+      analyses.push(a); recordPick(a);
+      const r=Object.values(a.picks).filter(x=>!x.pass).length; secRec+=r;
       sec+=gameWrap(a,L.sport);
     }
     if(!games.length){
       const next=await fetchNextGames(sub.espn,sub.label);
-      sec+=`<div class="empty">未來 ${L.windowDays} 天無 ${sub.label} 賽事${tab==="mlb"?"（休賽季或尚未開季）":""}。`+
-        (next.length?`下一批已排定：<br>`+next.map(e=>`${esc(zhTeam(e.away.name))}（客）對 ${esc(zhTeam(e.home.name))}（主）｜${fmtTime(e.date)}`).join("<br>")+`<br>開賽前開啟會自動抓盤口分析。`
+      sec+=`<div class="empty">近期無 ${sub.label} 賽事。`+
+        (next.length?`下一批：<br>`+next.map(e=>`${esc(zhTeam(e.away.name))}（客）對 ${esc(zhTeam(e.home.name))}（主）｜${fmtTime(e.date)}`).join("<br>")
         :"賽事資料網站亦無已排定賽事（未查證）。")+`</div>`;
     }
-    html+=`<details class="league"${secRec?" open":""}><summary>${tab==="nba"?"🏀 籃球":tab==="mlb"?"⚾ 棒球":"⚽ 足球"}｜${esc(sub.label)}（${games.length} 場${secRec?`，⭐ 推薦 ${secRec} 邊`:""}）</summary>${sec}</details>`;
-  }
-  if(tab==="mlb") html+=`<div class="warnbox">⚠️ 日職／韓職／中職無公開資料，請用下方備用入口打字或截圖分析。</div>`;
+    const html=`<details class="league"${secRec?" open":""}><summary>${tab==="nba"?"🏀 籃球":tab==="mlb"?"⚾ 棒球":"⚽ 足球"}｜${esc(sub.label)}（${games.length} 場${secRec?`，⭐ 推薦 ${secRec} 邊`:""}）</summary>${sec}</details>`;
+    return {html,count:games.length,recs:secRec,analyses};
+  }));
+  let html=parts.map(x=>x.html).join("");
+  if(tab==="mlb") html+=`<div class="warnbox">⚠️ 日職／韓職／中職無公開資料，請用備用入口打字或截圖。</div>`;
+  const analyses=parts.flatMap(x=>x.analyses);
   analysesStore[tab]=analyses;
-  return {html:toolbarHtml+html,count,recs,analyses};
+  return {html:toolbarHtml+html,count:parts.reduce((a,x)=>a+x.count,0),recs:parts.reduce((a,x)=>a+x.recs,0),analyses};
 }
 async function loadTab(tab,force){
   curTab=tab;
@@ -1258,92 +1254,76 @@ function liveAnalyze(ev){
   }
   return out;
 }
-let liveFetchStats={ok:0,fail:0,total:0,errors:[]};
+let liveFetchStats={ok:0,fail:0,total:0,errors:[],phase:""};
+const LIVE_TIER1=new Set(["basketball/nba","basketball/mens-college-basketball","basketball/womens-college-basketball","basketball/nbl","basketball/euroleague","baseball/mlb",
+"soccer/eng.1","soccer/esp.1","soccer/ger.1","soccer/ita.1","soccer/fra.1","soccer/uefa.champions","soccer/uefa.europa","soccer/eng.2",
+"soccer/jpn.1","soccer/chn.1","soccer/ind.1","soccer/tha.1","soccer/aus.1","soccer/ksa.1","soccer/afc.champions",
+"soccer/usa.1","soccer/mex.1","soccer/bra.1","soccer/arg.1","soccer/ned.1","soccer/por.1","soccer/tur.1"]);
 async function getJSONTimeout(url,ms){
-  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),ms||12000);
-  try{ const r=await fetch(url,{signal:ctl.signal,cache:"no-store"});
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),ms||6000);
+  try{ const r=await fetch(url,{signal:ctl.signal});
     if(!r.ok) throw new Error("HTTP "+r.status);
     return await r.json();
   }finally{ clearTimeout(t); }
 }
-async function fetchLive(){
-  // 無日期參數在部分聯賽/時區只回下一批賽程，進行中比賽會漏；同時抓 UTC 昨天/今天/明天
-  const ymdUTC=d=>d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,"0")+String(d.getUTCDate()).padStart(2,"0");
-  const now=new Date();
-  const dates=[null,ymdUTC(new Date(now-864e5)),ymdUTC(now),ymdUTC(new Date(now.getTime()+864e5))];
-  const jobs=[];
-  for(const lg of LIVE_LEAGUES) for(const dt of dates) jobs.push([lg,dt]);
-  const map=new Map(); let ok=0,fail=0; const errors=[];
-  const run=async ([lg,dt])=>{
-    const url=`https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard?limit=100${dt?"&dates="+dt:""}`;
+async function fetchLiveTier(leagues,map,conc){
+  let ok=0,fail=0; const errors=[];
+  await pool(leagues,conc,async lg=>{
     try{
-      const d=await getJSONTimeout(url,12000); ok++;
+      const d=await getJSONTimeout(`https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard?limit=30`,6000); ok++;
       for(const e of (d.events||[])){
         if(e.status?.type?.state!=="in") continue;
         const parsed=parseEspnEvents({events:[e]},lg.label,lg.path)[0];
         if(parsed) map.set(lg.path+"|"+parsed.id,{...parsed,_sport:lg.sport,status:e.status});
       }
-      return null;
-    }catch(e){ fail++; if(errors.length<3) errors.push(lg.label+": "+e.message); return [lg,dt]; }
-  };
-  // 手機網路同時 24 連線易整批失敗；降到 8，失敗的再重試一次
-  const failed=(await pool(jobs,8,run)).filter(Boolean);
-  if(failed.length) await pool(failed,4,run);
-  liveFetchStats={ok,fail,total:jobs.length,errors};
-  if(ok===0) throw new Error("全部聯賽抓取失敗："+errors.join("；"));
-  return [...map.values()].sort((a,b)=>a.league.localeCompare(b.league,"zh-Hant")||String(a.date).localeCompare(String(b.date)));
+    }catch(e){ fail++; if(errors.length<3) errors.push(lg.label+": "+e.message); }
+  });
+  return {ok,fail,total:leagues.length,errors};
 }
-function liveOddCells(outs,labelFn){
-  if(!outs||!outs.length) return `<div class="oddcell dim"><div class="line">無盤口</div><div class="dec">—</div></div>`;
-  return outs.map(o=>{
-    const rec=o.modelP>=0.5&&o.ev>=0.03&&o.dec>=1.5, dim=o.modelP<0.5||!(o.dec>=1.5);
-    return `<div class="oddcell${rec?" rec2":""}${dim?" dim":""}">
-      <div class="line">${esc(labelFn(o))}${dim?"・不報":""}</div>
-      <div class="dec">${o.dec?o.dec.toFixed(3):"—"}</div>
-      <div class="wp">勝率 ${pct(o.modelP)}${rec?" ⭐":""}</div></div>`;
-  }).join("");
+function liveHtml(){
+  const q=liveSearch.trim().toLowerCase();
+  const shown=q?liveGames.filter(g=>(zhTeam(g.away.name)+zhTeam(g.home.name)+g.away.name+g.home.name+g.league).toLowerCase().includes(q)):liveGames;
+  return `<div class="toolbar"><input type="search" id="liveSearch" placeholder="搜尋隊名／聯賽…" value="${esc(liveSearch)}"></div>
+  ${shown.length?`<div class="livewrap"><table class="live">
+    <tr><th>時間</th><th>比賽</th><th>比分</th><th>獨贏</th><th>讓分</th><th>大小分</th></tr>
+    ${shown.map(liveGameRow).join("")}</table></div>`
+  :`<div class="card"><div class="empty">現在沒有${q?"符合搜尋的":""}進行中比賽。點「未開賽」看接下來的比賽。</div></div>`}`;
 }
-function liveGameRow(ev){
-  const a=liveAnalyze(ev), {clockText}=liveClockInfo(ev);
-  const tag=ev._sport==="soccer"?"⚽ 足球":ev._sport==="mlb"?"⚾ 棒球":"🏀 籃球";
-  const search=(zhTeam(ev.away.name)+" "+zhTeam(ev.home.name)+" "+ev.away.name+" "+ev.home.name+" "+ev.league).toLowerCase();
-  const mlLabel=o=>/draw/i.test(o.desc)?"和局":nameMatch(o.desc,ev.home.name)>0.3?"主勝":"客勝";
-  const spLabel=o=>(nameMatch(o.desc,ev.home.name)>0.3?"主 ":"客 ")+(o.line>0?"+"+o.line:o.line);
-  const totLabel=o=>(/over/i.test(o.desc)?"大 ":"小 ")+o.line;
-  return `<tr data-search="${esc(search)}">
-    <td><div class="liveclock"><span class="livedot"></span> ${esc(clockText)}</div>
-      <div class="small" style="text-align:center">${tag}｜${esc(ev.league)}</div></td>
-    <td><div class="liveteam">${esc(zhTeam(ev.away.name))}（客）</div>
-        <div class="liveteam">${esc(zhTeam(ev.home.name))}（主）</div>
-        ${a.best?`<div class="small" style="color:var(--acc);font-weight:800">⭐ 滾球推薦：${esc(({ml:"獨贏",spread:"讓分",total:"大小分"})[a.best.type])} ${esc(zhLabel(a.best.o.desc))} 勝率 ${pct(a.best.o.modelP)} 期望值 ${pct(a.best.o.ev)}</div>`
-                :`<div class="small">無達標邊（勝率未滿 50% 或期望值不夠，不報）</div>`}</td>
-    <td class="livescore">${ev.away.score??0}<br>${ev.home.score??0}</td>
-    <td>${liveOddCells(a.markets.ml,mlLabel)}</td>
-    <td>${liveOddCells(a.markets.spread,spLabel)}</td>
-    <td>${liveOddCells(a.markets.total,totLabel)}</td></tr>`;
+function paintLive(phase){
+  if(curTab!=="live") return;
+  const recCount=liveGames.filter(g=>liveAnalyze(g).best).length;
+  $("#status").textContent=`🔴 滾球 ${liveGames.length} 場（⭐ ${recCount}）｜${phase}｜更新 ${new Date().toLocaleTimeString("zh-TW",{hour12:false})}`;
+  const focused=document.activeElement&&document.activeElement.id==="liveSearch";
+  $("#content").innerHTML=liveHtml();
+  const inp=$("#liveSearch");
+  if(inp){ inp.oninput=()=>{ liveSearch=inp.value; const pos=inp.selectionStart; paintLive(phase); const n=$("#liveSearch"); if(n){n.focus(); n.setSelectionRange(pos,pos);} };
+    if(focused) inp.focus(); }
 }
 async function renderLive(force){
   if(liveBusy) return; liveBusy=true;
   try{
-    if(force||!liveGames.length) $("#status").textContent="抓取即時滾球中（全球聯賽）…";
-    liveGames=await fetchLive(); liveUpdatedAt=new Date();
-    if(curTab!=="live") return;
-    const q=liveSearch.trim().toLowerCase();
-    const shown=q?liveGames.filter(g=>(zhTeam(g.away.name)+zhTeam(g.home.name)+g.away.name+g.home.name+g.league).toLowerCase().includes(q)):liveGames;
-    const recCount=shown.filter(g=>liveAnalyze(g).best).length;
-    $("#status").textContent=`🔴 滾球進行中 ${liveGames.length} 場（達標推薦 ${recCount} 場）｜更新 ${liveUpdatedAt.toLocaleTimeString("zh-TW",{hour12:false})}｜抓取成功 ${liveFetchStats.ok}/${liveFetchStats.total} 請求${liveFetchStats.fail?`，失敗 ${liveFetchStats.fail}（${liveFetchStats.errors.join("；")}）`:""}｜每 30 秒自動更新`;
-    $("#content").innerHTML=`
-      <div class="toolbar"><input type="search" id="liveSearch" placeholder="搜尋隊名／聯賽…" value="${esc(liveSearch)}">
-      <span class="small">勝率未滿 50% 或賠率 <1.50 不報（變灰）；⭐＝勝率 ≥50%、期望值 ≥3%、賠率 ≥1.50</span></div>
-      ${shown.length?`<div class="livewrap"><table class="live">
-        <tr><th>時間</th><th>比賽</th><th>比分</th><th>獨贏</th><th>讓分</th><th>大小分</th></tr>
-        ${shown.map(liveGameRow).join("")}</table></div>`
-      :`<div class="card"><div class="empty">${liveFetchStats.fail?`⚠️ 有 ${liveFetchStats.fail} 個抓取請求失敗（${esc(liveFetchStats.errors.join("；"))}），可能漏掉進行中比賽，請按刷新重試。`:`現在沒有${q?"符合搜尋的":""}進行中比賽。未開賽請點上方「未開賽」分頁；有比賽開打會自動出現在這裡。`}</div></div>`}`;
-    const inp=$("#liveSearch");
-    if(inp) inp.oninput=()=>{ liveSearch=inp.value; const pos=inp.selectionStart; renderLive(false).then(()=>{ const n=$("#liveSearch"); if(n){n.focus(); n.setSelectionRange(pos,pos);} }); };
+    // 快取秒開
+    if(!liveGames.length){ try{ const c=JSON.parse(localStorage.getItem("liveCache")||"null");
+      if(c&&Date.now()-c.t<300000&&c.games.length){ liveGames=c.games; paintLive("快取，更新中…"); } }catch(e){} }
+    if(!liveGames.length) $("#status").textContent="抓取滾球中…";
+    const FAST=["soccer/ind.1","soccer/tha.1","soccer/aus.1","soccer/chn.1","soccer/jpn.1","soccer/ksa.1","basketball/nbl","soccer/eng.1","soccer/esp.1","soccer/ger.1","soccer/ita.1","soccer/fra.1","soccer/uefa.champions","basketball/nba"];
+    const tier1=LIVE_LEAGUES.filter(l=>FAST.includes(l.path));
+    const tier1b=LIVE_LEAGUES.filter(l=>LIVE_TIER1.has(l.path)&&!FAST.includes(l.path));
+    const tier2=LIVE_LEAGUES.filter(l=>!LIVE_TIER1.has(l.path));
+    const map=new Map();
+    const r1=await fetchLiveTier(tier1,map,14);
+    liveGames=[...map.values()]; paintLive("主流聯賽補抓中…");
+    const r1b=await fetchLiveTier(tier1b,map,14); r1.ok+=r1b.ok; r1.fail+=r1b.fail; r1.total+=r1b.total;
+    liveGames=[...map.values()]; liveUpdatedAt=new Date();
+    liveFetchStats={...r1,phase:"主流聯賽"};
+    paintLive("其他聯賽補抓中…");
+    const r2=await fetchLiveTier(tier2,map,10);
+    liveGames=[...map.values()].sort((a,b)=>a.league.localeCompare(b.league,"zh-Hant"));
+    liveFetchStats={ok:r1.ok+r2.ok,fail:r1.fail+r2.fail,total:r1.total+r2.total,errors:[...r1.errors,...r2.errors].slice(0,3),phase:"全部聯賽"};
+    try{ localStorage.setItem("liveCache",JSON.stringify({t:Date.now(),games:liveGames})); }catch(e){}
+    paintLive(liveFetchStats.fail?`抓取 ${liveFetchStats.ok}/${liveFetchStats.total}`:"每 30 秒更新");
   }catch(e){
-    if(curTab==="live"){ $("#status").textContent="滾球抓取失敗（錯誤訊息原文）："+e.message+"（30 秒後自動重試；抓不到不會編造）";
-      $("#content").innerHTML=`<div class="card"><div class="empty">⚠️ 滾球抓取失敗：${esc(e.message)}<br>請確認網路後按右上「刷新」重試。</div></div>`; }
+    if(curTab==="live") $("#status").textContent="滾球抓取失敗："+e.message+"（30 秒後自動重試）";
   }finally{ liveBusy=false; }
 }
 
@@ -1591,6 +1571,7 @@ document.querySelectorAll("nav button[data-tab]").forEach(b=>b.onclick=()=>loadT
 $("#refresh").onclick=()=>{ delete cache[curTab]; loadTab(curTab,true); };
 initManual();
 loadTab("live",false);
+setTimeout(async()=>{ for(const t of ["nba","soccer","mlb"]){ if(!cache[t]){ try{ const r=await buildTab(t); cache[t]=r.html; }catch(e){} } } },4000);
 setInterval(()=>{ if(curTab==="live"&&!liveBusy) renderLive(true); },30000);
 </script>
 </body>
