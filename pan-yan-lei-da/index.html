@@ -269,7 +269,7 @@ details.help>summary::-webkit-details-marker{display:none}
     <button type="button" id="tabLive" role="tab" aria-selected="false"><span class="livedot" aria-hidden="true"></span>滾球<span class="cnt" id="liveCount">— 場</span></button>
     <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">— 場</span></button>
   </div>
-  <p class="statusline"><span id="updatedPill">—</span>・<span id="countPill">—</span>・勝率未滿 50% 不報</p>
+  <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">—</span>・<span id="countPill">—</span>・勝率未滿 50% 不報</p>
   <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
 
   <section id="liveZone" class="hidden">
@@ -1058,7 +1058,7 @@ function fetchAllLive(preserveMode){
   .then(function(lists){
     LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
     lists.forEach(mergeGames);
-    render(LIVE_DATA); if(keepMode) setMode(keepMode);
+    render(LIVE_DATA);
     // 背景：其餘聯賽 + 明後天未開賽
     var d1=new Date(Date.now()+86400e3), d2=new Date(Date.now()+2*86400e3);
     var jobs=rest.map(function(def){ return function(){ return fetchLeague(def,["",ymd(d1)]); }; })
@@ -1067,7 +1067,7 @@ function fetchAllLive(preserveMode){
   }).then(function(lists){
     lists.forEach(mergeGames);
     LIVE_DATA.fetchedAt=new Date();
-    render(LIVE_DATA); if(keepMode) setMode(keepMode);
+    render(LIVE_DATA);
     if(window.FETCH_ERR && FETCH_STATS.ok===0)
       $("updatedPill").textContent="抓取失敗："+window.FETCH_ERR;
   });
@@ -1077,7 +1077,7 @@ function fetchAllLive(preserveMode){
 <script>
 "use strict";
 /* ============ 畫面渲染 ============ */
-var DATA = null, ALL_SIDES = [], PICKS = [], LIVE_PICKS = [], LEDGER = [], MODE = "pre";
+var DATA = null, ALL_SIDES = [], PICKS = [], LIVE_PICKS = [], LEDGER = [], MODE = "pre", USER_PICKED_MODE = false;
 var ADDED_KEYS = {}; /* 已加入紀錄的邊，刷新重繪後仍標示，避免重複加入 */
 function sideKey(s){ return s.game.sport + ":" + s.game.id + ":" + s.market + ":" + s.label; }
 function sportZh(s){ return s === "nba" ? "籃球" : s === "soccer" ? "足球" : "棒球"; }
@@ -1286,13 +1286,12 @@ function render(data){
       if((a.state === "in") !== (b.state === "in")) return a.state === "in" ? -1 : 1;
       return new Date(a.date) - new Date(b.date); });
   var preGames = allGames.filter(function(g){ return isPreGame(g, now); });
+  try{ $("liveCount").textContent=liveGames.length+" 場"; $("preCount").textContent=preGames.length+" 場"; $("livePill").textContent=liveGames.length?("🔴 滾球 "+liveGames.length+" 場進行中"):("滾球 0 場（目前真的沒比賽）"); $("updatedPill").textContent="更新 "+fmtTime(data.fetchedAt)+(window.FETCH_STATS?"・抓取 "+window.FETCH_STATS.ok+"/"+window.FETCH_STATS.total:"")+"・未開賽 "+preGames.length+" 場"; }catch(e){}
   ALL_SIDES = [];
   var preSides = [], liveSidesByGame = {};
-  preGames.forEach(function(g){
-    analyzeGame(g).sides.forEach(function(s){ ALL_SIDES.push(s); preSides.push(s); });
-  });
+  preGames.forEach(function(g){ try{ analyzeGame(g).sides.forEach(function(s){ ALL_SIDES.push(s); preSides.push(s); }); }catch(e){} });
   liveGames.forEach(function(g){
-    var ls = g.state === "in" ? analyzeLive(g).sides : [];
+    var ls=[]; try{ ls = g.state === "in" ? analyzeLive(g).sides : []; }catch(e){}
     liveSidesByGame[g.sport + g.id] = ls;
     ls.forEach(function(s){ ALL_SIDES.push(s); });
   });
@@ -1441,7 +1440,10 @@ function render(data){
   $("updatedPill").textContent = "更新 " + fmtTime(data.fetchedAt) + (window.FETCH_STATS ? "・抓取 " + window.FETCH_STATS.ok + "/" + window.FETCH_STATS.total + (window.FETCH_STATS.fail ? "（失敗 " + window.FETCH_STATS.fail + "）" : "") : "");
   bindPickButtons();
   bindModeButtons();
-  setMode(liveGames.length ? "live" : "pre");
+  if(!USER_PICKED_MODE) setMode(liveGames.length ? "live" : "pre"); else setMode(MODE);
+  var nextG = preGames.slice().sort(function(a,b){ return new Date(a.date)-new Date(b.date); })[0];
+  $("livePill").textContent = liveGames.length ? ("🔴 滾球 " + liveGames.length + " 場進行中")
+    : ("滾球 0 場（目前真的沒比賽）" + (nextG ? "・下一場 " + fmtTime(nextG.date) + " " + nextG.league : ""));
   applySearch();
 }
 function setMode(mode){
@@ -1671,11 +1673,11 @@ function init(){
   setInterval(function(){ if(!document.hidden) refreshData(false); }, 30000);
   $("searchBox").addEventListener("input", applySearch);
   $("tabLive").addEventListener("click", function(){
-    setMode("live");
+    USER_PICKED_MODE = true; setMode("live");
     $("liveZone").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("tabPre").addEventListener("click", function(){
-    setMode("pre");
+    USER_PICKED_MODE = true; setMode("pre");
     $("picks").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   var soccerOpen = false;
