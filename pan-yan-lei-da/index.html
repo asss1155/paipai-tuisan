@@ -347,7 +347,9 @@ details.help>summary::-webkit-details-marker{display:none}
         紀錄存在這支手機／瀏覽器，關掉再開還在。</p>
       <div id="ledgerBox"></div>
       <div class="btnrow">
-        <button type="button" id="exportBtn">匯出紀錄</button>
+        <button type="button" id="exportBtn">匯出備份</button>
+        <button type="button" id="importBtn">匯入備份</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none">
         <button type="button" id="clearBtn">清空紀錄</button>
       </div>
       <div class="msg" id="ledgerMsg" role="status"></div>
@@ -1196,7 +1198,25 @@ function fetchAllLive(preserveMode){
 "use strict";
 /* ============ 畫面渲染 ============ */
 var DATA = null, ALL_SIDES = [], PICKS = [], LIVE_PICKS = [], LEDGER = [], MODE = "pre", USER_PICKED_MODE = false;
-try{ LEDGER = JSON.parse(localStorage.getItem("panyan-ledger") || "[]") || []; }catch(e){ LEDGER = []; }
+/* 紀錄固定 key，改版不換；啟動時掃描所有舊 key 自動搬移合併 */
+var LEDGER_KEY = "panyan-ledger";
+function ledgerId(e){ return e.key || [e.label,e.market,e.date,e.odds].join("|"); }
+try{
+  var seen = {};
+  for(var i=0;i<localStorage.length;i++){
+    var k = localStorage.key(i);
+    if(!/panyan|ledger|record|盤眼|紀錄/i.test(k||"")) continue;
+    try{
+      var v = JSON.parse(localStorage.getItem(k) || "[]");
+      var arr = Array.isArray(v) ? v : (v && Array.isArray(v.entries) ? v.entries : []);
+      arr.forEach(function(e){
+        if(e && e.label && !seen[ledgerId(e)]){ seen[ledgerId(e)] = 1; LEDGER.push(e); }
+      });
+    }catch(e){}
+  }
+  localStorage.setItem(LEDGER_KEY, JSON.stringify(LEDGER));
+  localStorage.setItem("panyan-ledger-backup", JSON.stringify(LEDGER));
+}catch(e){}
 var ADDED_KEYS_INIT = {}; LEDGER.forEach(function(e){ if(e.key) ADDED_KEYS_INIT[e.key] = 1; });
 var ADDED_KEYS = ADDED_KEYS_INIT || {}; /* 已加入紀錄的邊，刷新重繪後仍標示，避免重複加入 */
 function sideKey(s){ return s.game.sport + ":" + s.game.id + ":" + s.market + ":" + s.label; }
@@ -1642,7 +1662,7 @@ function applySearch(){
 }
 /* ============ 紀錄 ============ */
 function renderLedger(){
-  try{ localStorage.setItem("panyan-ledger", JSON.stringify(LEDGER)); }catch(e){}
+  try{ localStorage.setItem(LEDGER_KEY, JSON.stringify(LEDGER)); localStorage.setItem("panyan-ledger-backup", JSON.stringify(LEDGER)); }catch(e){}
   var badge = $("recBadge"); if(badge) badge.textContent = LEDGER.length ? " (" + LEDGER.length + ")" : "";
   var settled = LEDGER.filter(function(e){ return e.result !== "pending"; });
   var wins = settled.filter(function(e){ return e.result === "win"; }).length;
@@ -1868,6 +1888,29 @@ function init(){
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     $("ledgerMsg").textContent = "紀錄已匯出（" + LEDGER.length + " 筆）。";
     $("ledgerMsg").className = "msg ok";
+  });
+  $("importBtn").addEventListener("click", function(){ $("importFile").click(); });
+  $("importFile").addEventListener("change", function(){
+    var f = this.files && this.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var v = JSON.parse(r.result);
+        var arr = Array.isArray(v) ? v : (v && Array.isArray(v.entries) ? v.entries : null);
+        if(!arr) throw new Error("格式不對");
+        var seen = {}; LEDGER.forEach(function(e){ seen[ledgerId(e)] = 1; });
+        var added = 0;
+        arr.forEach(function(e){ if(e && e.label && !seen[ledgerId(e)]){ seen[ledgerId(e)]=1; LEDGER.push(e); added++; } });
+        LEDGER.forEach(function(e){ if(e.key) ADDED_KEYS[e.key]=1; });
+        renderLedger();
+        $("ledgerMsg").textContent = "匯入完成，新增 " + added + " 筆，共 " + LEDGER.length + " 筆。";
+        $("ledgerMsg").className = "msg ok";
+      }catch(e){
+        $("ledgerMsg").textContent = "匯入失敗：檔案格式不對。";
+        $("ledgerMsg").className = "msg err";
+      }
+    };
+    r.readAsText(f); this.value = "";
   });
   var clearArmed = false, clearTimer = null;
   $("clearBtn").addEventListener("click", function(){
