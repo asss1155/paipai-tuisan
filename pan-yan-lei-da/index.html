@@ -362,7 +362,7 @@ details.help>summary::-webkit-details-marker{display:none}
           （勝率≥55%、保守勝率≥50%、期望值≥-5%、一場一邊），用比分＋剩餘時間推估勝率，
           與滾球市場去水機率混合、偏離封頂；缺比分時間或滾球賠率就不報。
           分享版快照超過 30 分鐘，滾球精選自動不報，避免照舊比分下注。</li>
-        <li><b>精選門檻</b>（全部要過）：勝率 ≥55%、保守勝率 ≥50%、期望值 ≥-5%（市場水位約3-5%）、賠率在 1.30–2.60 之間、
+        <li><b>精選門檻</b>（全部要過）：勝率 ≥55%、保守勝率 ≥50%、期望值 ≥-5%（市場水位約3-5%）、賠率在 1.50–2.60 之間、
           有獨立訊號；一場最多報一邊，避免同場獨贏＋讓分重複下注。達標幾邊就報幾邊，不補觀察卡湊數。</li>
         <li><b>保守勝率</b>：模型勝率扣掉誤差後的數字。資料越缺（例如足球沒有傷兵來源）、
           有球員出賽成疑、或預測與市場差距過大，扣得越多。保守勝率未滿 50% 就不下。</li>
@@ -1093,9 +1093,9 @@ function pickOdds(o){
   var h=cur(ml.home), a=cur(ml.away), d=cur(ml.draw) || (o.drawOdds?{odds:o.drawOdds.moneyLine}:null);
   if(h) out.mlH=amDec(h.odds); if(a) out.mlA=amDec(a.odds); if(d) out.mlD=amDec(d.odds);
   var ph=cur(ps.home), pa=cur(ps.away);
-  if(ph&&pa){ out.spLine=parseFloat(ph.line); out.spH=amDec(ph.odds); out.spA=amDec(pa.odds); }
+  if(ph&&pa&&isFinite(parseFloat(ph.line))){ out.spLine=parseFloat(ph.line); out.spH=amDec(ph.odds); out.spA=amDec(pa.odds); }
   var to=cur(tot.over), tu=cur(tot.under);
-  if(to&&tu){ out.totLine=parseFloat(String(to.line).replace(/[^0-9.]/g,""));
+  if(to&&tu&&isFinite(parseFloat(String(to.line).replace(/[^0-9.]/g,"")))){ out.totLine=parseFloat(String(to.line).replace(/[^0-9.]/g,""));
     out.totOver=amDec(to.odds); out.totUnder=amDec(tu.odds); }
   if(!out.mlH && !out.spH && !out.totOver) return null;
   return out;
@@ -1150,6 +1150,8 @@ function poolRun(items,n,fn){
 var LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
 function mergeGames(games){
   var now=Date.now();
+  ["nba","soccer","mlb"].forEach(function(k){ LIVE_DATA[k]=LIVE_DATA[k].filter(function(g){
+    return g.state!=="post" && !(g.state==="pre" && new Date(g.date).getTime() < now-3600e3); }); });
   games.forEach(function(g){
     if(g.state==="post") return;
     if(g.state==="pre" && new Date(g.date).getTime() < now-3600e3) return;
@@ -1167,7 +1169,8 @@ function fetchAllLive(preserveMode){
   // 首屏：14 個快聯賽無日期抓（滾球+今日未開賽），ind.1 在第一個
   return poolRun(fast,14,function(def){ return fetchLeague(def,[""]); })
   .then(function(lists){
-    LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
+    if(!LIVE_DATA.nba.length && !LIVE_DATA.soccer.length && !LIVE_DATA.mlb.length)
+      LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
     lists.forEach(mergeGames);
     render(LIVE_DATA);
     // 背景：其餘聯賽 + 明後天未開賽
@@ -1256,7 +1259,7 @@ function oddsRow(g, sides, best, pregameOnly){
     return null;
   };
   var cell = function(who, odds, label){
-    if(odds == null) return '<div class="ocell none"><span class="who">' + esc(who) + '</span>未開盤</div>';
+    if(odds == null || !isFinite(odds)) return '<div class="ocell none"><span class="who">' + esc(who) + '</span>未開盤</div>';
     var side = find(label);
     var isRec = !pregameOnly && best && side === best;
     var dim = side && side.p < 0.50;
