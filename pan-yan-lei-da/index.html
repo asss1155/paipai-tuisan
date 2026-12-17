@@ -1665,10 +1665,11 @@ function render(data){
 }
 function setMode(mode){
   MODE = mode;
-  var searching = $("searchBox") && $("searchBox").value.trim();
-  $("liveZone").classList.toggle("hidden", !searching && mode !== "live");
+  /* 精選兩區永遠同時顯示：滾球達標＋未開賽達標，不因模式互藏 */
+  $("liveZone").classList.remove("hidden");
+  $("picks").classList.remove("hidden");
   Array.prototype.forEach.call(document.querySelectorAll(".preZone"), function(el){
-    el.classList.toggle("hidden", !searching && mode !== "pre"); });
+    if(el.id !== "picks") el.classList.toggle("hidden", mode !== "pre"); });
   $("tabLive").className = mode === "live" ? "on live-on" : "";
   $("tabPre").className = mode === "pre" ? "on" : "";
   $("tabLive").setAttribute("aria-selected", mode === "live" ? "true" : "false");
