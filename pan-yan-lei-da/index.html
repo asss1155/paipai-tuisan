@@ -283,15 +283,14 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
   <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">載入中</span>・<span id="countPill">達標 0 邊</span>・勝率未滿 50% 不報</p>
   <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
 
-  <h2 style="font-size:26px;margin:18px 0 4px">精選</h2>
   <section id="liveZone">
-    <div class="sec-head"><h2>🔴 滾球精選</h2><span id="liveMeta"></span></div>
+    <div class="sec-head"><h2>精選達標</h2><span id="liveMeta"></span></div>
     <div id="livePicksBox"></div>
     <details class="help"><summary>其他滾球比賽</summary><div id="liveBox"></div></details>
   </section>
 
   <section id="picks" class="preZone">
-    <div class="sec-head"><h2 id="heroTitle">未開賽精選</h2></div>
+    <div class="sec-head"><h2 id="heroTitle">精選達標</h2></div>
     <div id="picksBox"></div>
     <div class="sec-head" style="margin-top:16px"><h2>籃球／足球／棒球最佳一邊</h2></div>
     <div class="sportbest" id="sportBestBox"></div>
@@ -1571,7 +1570,7 @@ function render(data){
     $("picksBox").innerHTML = '<div class="banner show err">資料更新於 ' +
       fmtTime(data.fetchedAt) + "，已超過 12 小時，精選清空。請等新版，或用手算核對賠率。</div>";
   } else if(PICKS.length){
-    $("heroTitle").textContent = "未開賽精選 " + PICKS.length + " 邊";
+    $("heroTitle").textContent = "精選達標 " + PICKS.length + " 邊";
     $("picksBox").innerHTML = '<div class="picks">' +
       PICKS.map(function(s, i){ return pickCard(s, i + 1, false); }).join("") + '</div>' +
       "" +
@@ -1580,11 +1579,11 @@ function render(data){
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
         : "");
   } else if(!preGames.length && !liveGames.length){
-    $("heroTitle").textContent = "未開賽精選載入中…";
+    $("heroTitle").textContent = "精選達標載入中…";
     $("picksBox").innerHTML = '<div class="banner show">正在抓籃球／足球／棒球盤口，抓到立刻顯示達標邊。</div>';
     $("livePicksBox").innerHTML = '<div class="banner show">滾球載入中，抓到進行中比賽立刻分析。</div>';
   } else {
-    $("heroTitle").textContent = "未開賽精選 0 邊・今天不下";
+    $("heroTitle").textContent = "精選達標 0 邊・今天不下";
     $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、賠率≥1.50、期望值≥+2%、資料查齊、主流聯賽），下面是最接近的邊與差多少，今天不硬推。</div>' +
       (watchPick.length
         ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
@@ -1598,7 +1597,6 @@ function render(data){
     ? liveGames.length + " 場・達標 " + LIVE_PICKS.length + " 邊" : "";
   if(LIVE_PICKS.length){
     $("livePicksBox").innerHTML =
-      '<div class="sec-head"><h2>滾球精選</h2></div>' +
       '<div class="picks">' + LIVE_PICKS.map(function(s, i){
         return pickCard(s, i + 1, false); }).join("") + '</div>';
   } else if(liveGames.length){
@@ -1623,7 +1621,7 @@ function render(data){
           esc(nextGame.awayZh) + " 對 " + esc(nextGame.homeZh) + "<br>" +
           fmtTime(nextGame.date) + " 開打。</p>"
         : "<p>資料可能已過期，請等新版。</p>") +
-      '<button type="button" class="primary" data-mode-pre="1">看未開賽精選</button></div>';
+      '<button type="button" class="primary" data-mode-pre="1">看未開賽</button></div>';
   }
   /* 各運動最佳一邊：只報達標邊，沒有就明說，絕不拿低勝率邊充數 */
   $("sportBestBox").innerHTML = ["nba", "soccer", "mlb"].map(function(sp){
@@ -1682,10 +1680,10 @@ function render(data){
 }
 function setMode(mode){
   MODE = mode;
-  /* 精選兩區永遠同時顯示：滾球達標＋未開賽精選，不因模式互藏 */
-  $("liveZone").classList.remove("hidden");
-  $("picks").classList.remove("hidden");
-    if(el.id !== "picks") el.classList.toggle("hidden", mode !== "pre"); });
+  /* 上方切換決定精選顯示哪邊，不重複堆滾球/未開賽兩區 */
+  $("liveZone").classList.toggle("hidden", mode !== "live");
+  Array.prototype.forEach.call(document.querySelectorAll(".preZone"), function(el){
+    el.classList.toggle("hidden", mode !== "pre"); });
   $("tabLive").className = mode === "live" ? "on live-on" : "";
   $("tabPre").className = mode === "pre" ? "on" : "";
   $("tabLive").setAttribute("aria-selected", mode === "live" ? "true" : "false");
