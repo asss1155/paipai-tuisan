@@ -265,21 +265,21 @@ details.help>summary::-webkit-details-marker{display:none}
 </div></header>
 
 <main class="wrap">
-  <div class="modebar" role="tablist" aria-label="滾球與未開賽切換">
+  <div class="modebar" style="display:none" role="tablist" aria-label="滾球與未開賽切換">
     <button type="button" id="tabLive" role="tab" aria-selected="false"><span class="livedot" aria-hidden="true"></span>滾球<span class="cnt" id="liveCount">— 場</span></button>
     <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">— 場</span></button>
   </div>
   <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">—</span>・<span id="countPill">—</span>・勝率未滿 50% 不報</p>
-  <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
+  <div class="search" style="display:none"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
 
-  <section id="liveZone" class="hidden">
-    <div class="sec-head"><h2>滾球</h2><span id="liveMeta"></span></div>
+  <section id="liveZone">
+    <div class="sec-head"><h2>🔴 滾球達標</h2><span id="liveMeta"></span></div>
     <div id="livePicksBox"></div>
-    <div id="liveBox"></div>
+    <details class="help"><summary>其他滾球比賽</summary><div id="liveBox"></div></details>
   </section>
 
   <section id="picks" class="preZone">
-    <div class="sec-head"><h2 id="heroTitle">精選</h2></div>
+    <div class="sec-head"><h2 id="heroTitle">未開賽達標</h2></div>
     <div id="picksBox"></div>
     <details class="help" style="margin-top:14px">
       <summary>各運動最佳一邊（籃球／足球／棒球）</summary>
@@ -287,24 +287,24 @@ details.help>summary::-webkit-details-marker{display:none}
     </details>
   </section>
 
-  <section id="basketball" class="preZone">
+  <section id="basketball" style="display:none" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>籃球</h2><span id="nbaMeta">NBA</span><span class="spacer"></span>
       <button type="button" class="small" data-toggle="nbaBox">全部收起</button></div>
     <div id="nbaBox"></div>
   </section>
 
-  <section id="soccer" class="preZone">
+  <section id="soccer" style="display:none" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>足球</h2><span class="spacer"></span>
       <button type="button" class="small" id="soccerExpandBtn">全部展開</button></div>
     <div id="soccerBox"></div>
   </section>
 
-  <section id="baseball" class="preZone">
+  <section id="baseball" style="display:none" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>棒球</h2><span id="mlbMeta">美職 MLB</span></div>
     <div id="mlbBox"></div>
   </section>
 
-  <section id="manual">
+  <section id="manual" style="display:none" data-secondary="1">
     <div class="sec-head"><h2>手算一場</h2></div>
     <div class="panel">
       <p class="sub">自動抓不到的盤口（娛樂城、中職、日職、韓職）貼上來或手填，同一套算法。</p>
@@ -391,7 +391,7 @@ details.help>summary::-webkit-details-marker{display:none}
     </div>
   </details>
   <p class="foot">資料來源：ESPN 公開賽事資料，時間皆為台灣時間。下注前核對你那邊的賠率；資料超過 12 小時精選自動不報。這是分析工具，不保證獲利。</p>
-</main>
+<details class="help"><summary>其他比賽／手算</summary><div class="help-body"><button type="button" onclick="document.querySelectorAll('[data-secondary]').forEach(e=>e.style.display='');this.parentNode.parentNode.style.display='none'">展開全部</button></div></details></main>
 
 <nav class="tabbar" aria-label="主要分區"><div class="tabbar-in">
   <a href="#picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>精選</a>
@@ -1558,7 +1558,7 @@ function render(data){
     $("picksBox").innerHTML = '<div class="banner show err">資料更新於 ' +
       fmtTime(data.fetchedAt) + "，已超過 12 小時，精選清空。請等新版，或用手算核對賠率。</div>";
   } else if(PICKS.length){
-    $("heroTitle").textContent = "精選 " + PICKS.length + " 邊";
+    $("heroTitle").textContent = "未開賽達標 " + PICKS.length + " 邊";
     $("picksBox").innerHTML = '<div class="picks">' +
       PICKS.map(function(s, i){ return pickCard(s, i + 1, false); }).join("") + '</div>' +
       "" +
@@ -1567,7 +1567,7 @@ function render(data){
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
         : "");
   } else {
-    $("heroTitle").textContent = "精選 0 邊・今天不下";
+    $("heroTitle").textContent = "未開賽達標 0 邊・今天不下";
     $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、賠率≥1.50、期望值≥+2%、資料查齊、主流聯賽），下面是最接近的邊與差多少，今天不硬推。</div>' +
       (watchPick.length
         ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
