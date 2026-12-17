@@ -343,7 +343,7 @@ details.help>summary::-webkit-details-marker{display:none}
   <section id="records">
     <div class="sec-head"><h2>我的紀錄</h2></div>
     <div class="panel" id="ledger">
-      <p class="sub" id="ledgerSub">在精選卡按「加入紀錄」就會記在這裡，賽後自己按贏／輸對帳。
+      <p class="sub" id="ledgerSub">在精選卡按「加入紀錄」就會記在這裡，完賽後自動抓比分結算輸贏損益，不用自己按。
         紀錄存在這支手機／瀏覽器，關掉再開還在。</p>
       <div id="ledgerBox"></div>
       <div class="btnrow">
@@ -1115,7 +1115,7 @@ function parseEvent(e, def){
   var split=function(x){ var r=(x.records||[]).filter(function(v){return v.type==="home"||v.type==="road";})[0];
     return r?r.summary:null; };
   var st=e.status||{};
-  return { id:String(e.id), sport:def[2], league:def[1],
+  return { id:String(e.id), sport:def[2], league:def[1], leaguePath:def[0],
     leagueCode: def[2]==="soccer" ? def[0].replace("soccer/","") : null,
     date:e.date, state:st.type?st.type.state:"pre",
     statusDetail: st.type ? (st.type.shortDetail||st.type.detail||"") : "",
@@ -1417,6 +1417,7 @@ function leagueBlock(title, games, open, emptyText){
 function render(data){
   DATA = data;
   var allGames = data.nba.concat(data.soccer, data.mlb);
+  try{ updateLedgerFromGames(allGames); }catch(e){}
   var now = new Date();
   var ageHours = (now - data.fetchedAt) / 3600000;
   var stale = ageHours > 12; /* 資料超過 12 小時：盤口早變了，精選直接不報 */
@@ -1610,7 +1611,9 @@ function bindPickButtons(){
       if(!s) return;
       ADDED_KEYS[sideKey(s)] = 1;
       LEDGER.push({ key: sideKey(s), label: s.label, market: s.market, sport: sportZh(s.game.sport),
-        league: s.game.league, date: s.game.date, p: s.p, odds: s.odds, ev: s.ev,
+        league: s.game.league, leaguePath: s.game.leaguePath || null, gameId: s.game.id,
+        homeZh: s.game.homeZh, awayZh: s.game.awayZh,
+        date: s.game.date, p: s.p, odds: s.odds, ev: s.ev,
         stake: s.stake, verdict: s.verdict.label, result: "pending" });
       btn.textContent = "已加入・看紀錄";
       btn.removeAttribute("data-add");
@@ -1660,40 +1663,175 @@ function applySearch(){
     }
   });
 }
-/* ============ 紀錄 ============ */
+/* ============ 紀錄（自動結算） ============ */
+function settleParse(e){
+  if(e.market === "獨贏"){
+    if(e.label === "和局") return { kind:"ml", draw:true };
+    return { kind:"ml", team:String(e.label).replace(/\s*獨贏$/,"") };
+  }
+  if(e.market === "大小分"){
+    var m = String(e.label).match(/^(大|小)\s*([0-9.]+)/);
+    return m ? { kind:"total", over:m[1] === "大", line:parseFloat(m[2]) } : null;
+  }
+  if(e.market === "讓分"){
+    var m2 = String(e.label).match(/^(.*)\s([+-][0-9.]+)$/);
+    return m2 ? { kind:"spread", team:m2[1], line:parseFloat(m2[2]) } : null;
+  }
+  return null;
+}
+function teamMatch(a,b){ return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
+/* 亞盤損益（每注 1 單位）：四分之一盤拆兩半，含半贏/半輸/走盤 */
+function asianProfit(margin, odds){
+  if(Math.abs(Math.round(margin * 4)) % 2 === 1)
+    return (asianProfit(margin - 0.25, odds) + asianProfit(margin + 0.25, odds)) / 2;
+  if(margin > 0) return odds - 1;
+  if(margin < 0) return -1;
+  return 0;
+}
+function settleEntry(e, g){
+  var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore), sp = settleParse(e);
+  if(!sp || !isFinite(hs) || !isFinite(as) || !(e.odds > 1)) return null;
+  var profit = null;
+  if(sp.kind === "ml"){
+    var won = sp.draw ? hs === as
+      : teamMatch(sp.team, g.homeZh) ? hs > as
+      : teamMatch(sp.team, g.awayZh) ? as > hs : null;
+    if(won === null) return null;
+    profit = won ? e.odds - 1 : -1;
+  } else if(sp.kind === "spread"){
+    var isHome = teamMatch(sp.team, g.homeZh), isAway = teamMatch(sp.team, g.awayZh);
+    if(!isHome && !isAway) return null;
+    profit = asianProfit((isHome ? hs - as : as - hs) + sp.line, e.odds);
+  } else {
+    var tot = hs + as;
+    profit = asianProfit(sp.over ? tot - sp.line : sp.line - tot, e.odds);
+  }
+  var result = profit >= e.odds - 1 - 1e-9 ? "win"
+    : profit > 1e-9 ? "halfwin" : profit >= -1e-9 ? "push"
+    : profit > -1 + 1e-9 ? "halflose" : "lose";
+  return { result:result, profit:Math.round(profit * 1000) / 1000 };
+}
+function entryProfit(e){
+  if(e.profit != null) return e.profit;
+  if(e.result === "win") return e.odds - 1;
+  if(e.result === "lose") return -1;
+  if(e.result === "push") return 0;
+  return null;
+}
+function entryGameId(e){
+  if(e.gameId) return String(e.gameId);
+  var p = String(e.key || "").split(":");
+  return p.length >= 2 ? p[1] : null;
+}
+function entryLeagueDef(e){
+  for(var i = 0; i < LEAGUE_DEFS.length; i++){
+    if(e.leaguePath && LEAGUE_DEFS[i][0] === e.leaguePath) return LEAGUE_DEFS[i];
+    if(!e.leaguePath && LEAGUE_DEFS[i][1] === e.league) return LEAGUE_DEFS[i];
+  }
+  return e.leaguePath ? [e.leaguePath, e.league, ""] : null;
+}
+function ymdUTC(d){
+  return d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, "0") +
+    String(d.getUTCDate()).padStart(2, "0");
+}
+function fetchSettleGame(e){
+  var def = entryLeagueDef(e), id = entryGameId(e), base = new Date(e.date);
+  if(!def || !id || isNaN(base)) return Promise.resolve(null);
+  var dates = [0, -1, 1].map(function(off){ return ymdUTC(new Date(base.getTime() + off * 86400e3)); });
+  function tryDate(i){
+    if(i >= dates.length) return Promise.resolve(null);
+    var url = "https://site.api.espn.com/apis/site/v2/sports/" + def[0] +
+      "/scoreboard?limit=100&dates=" + dates[i];
+    return fetch(url).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(d){
+        var ev = (d.events || []).filter(function(x){ return String(x.id) === id; })[0];
+        return ev ? parseEvent(ev, def) : tryDate(i + 1);
+      }).catch(function(){ return tryDate(i + 1); });
+  }
+  return tryDate(0);
+}
+function applyGameToEntry(e, g){
+  e.homeZh = g.homeZh; e.awayZh = g.awayZh;
+  e.liveScore = g.awayZh + " " + g.awayScore + " : " + g.homeScore + " " + g.homeZh;
+  e.liveDetail = g.statusDetail || "";
+  if(g.state === "post"){
+    var s = settleEntry(e, g);
+    if(s){ e.result = s.result; e.profit = s.profit; e.finalScore = e.liveScore;
+      e.settledAt = new Date().toISOString(); }
+    e.liveState = "post";
+  } else e.liveState = g.state;
+}
+var SETTLE_CHECKED = {}, settlingLedger = false;
+function autoSettleLedger(force){
+  if(settlingLedger || !LEDGER.length) return;
+  var now = Date.now(), jobs = [];
+  LEDGER.forEach(function(e){
+    if(e.result && e.result !== "pending") return;
+    var t = new Date(e.date).getTime();
+    if(!isFinite(t) || t > now){ e.liveState = "pre"; return; }
+    var k = ledgerId(e);
+    if(!force && SETTLE_CHECKED[k] && now - SETTLE_CHECKED[k] < 60000) return;
+    SETTLE_CHECKED[k] = now;
+    jobs.push(fetchSettleGame(e).then(function(g){ if(g) applyGameToEntry(e, g); })
+      .catch(function(){}));
+  });
+  if(!jobs.length){ renderLedger(); return; }
+  settlingLedger = true;
+  Promise.all(jobs).then(function(){ settlingLedger = false; renderLedger(); });
+}
+function updateLedgerFromGames(games){
+  if(!LEDGER.length) return;
+  var changed = false;
+  LEDGER.forEach(function(e){
+    if(e.result && e.result !== "pending") return;
+    var id = entryGameId(e); if(!id) return;
+    var g = games.filter(function(x){ return String(x.id) === id; })[0];
+    if(g){ applyGameToEntry(e, g); changed = true; }
+  });
+  if(changed) renderLedger();
+}
 function renderLedger(){
   try{ localStorage.setItem(LEDGER_KEY, JSON.stringify(LEDGER)); localStorage.setItem("panyan-ledger-backup", JSON.stringify(LEDGER)); }catch(e){}
   var badge = $("recBadge"); if(badge) badge.textContent = LEDGER.length ? " (" + LEDGER.length + ")" : "";
-  var settled = LEDGER.filter(function(e){ return e.result !== "pending"; });
-  var wins = settled.filter(function(e){ return e.result === "win"; }).length;
-  var losses = settled.filter(function(e){ return e.result === "lose"; }).length;
+  var settled = LEDGER.filter(function(e){ return e.result && e.result !== "pending"; });
+  var cnt = function(r){ return settled.filter(function(e){ return e.result === r; }).length; };
+  var wins = cnt("win") + cnt("halfwin"), losses = cnt("lose") + cnt("halflose"), pushes = cnt("push");
+  var profit = settled.reduce(function(a, e){ var p = entryProfit(e); return a + (p == null ? 0 : p); }, 0);
+  var pending = LEDGER.length - settled.length;
   $("ledgerSub").textContent = LEDGER.length
-    ? "共 " + LEDGER.length + " 筆・已結算 " + settled.length + " 筆・" + wins + " 勝 " + losses + " 敗" +
+    ? "共 " + LEDGER.length + " 筆・已自動結算 " + settled.length + " 筆・" +
+      wins + " 勝 " + losses + " 敗" + (pushes ? " " + pushes + " 走盤" : "") +
       (wins + losses ? "・勝率 " + pct(wins / (wins + losses), 0) : "") +
-      "。"
-    : "精選卡按「加入紀錄」，賽後在這裡按贏／輸對帳。";
+      "・損益 " + (profit >= 0 ? "+" : "") + profit.toFixed(2) + " 單位（每注 1 單位）" +
+      (pending ? "・未結算 " + pending + " 筆，完賽自動結算" : "") + "。"
+    : "精選卡按「加入紀錄」，完賽後自動抓比分結算輸贏損益，不用自己按。";
+  var tagOf = function(e){
+    if(e.result === "win") return '<span class="tag rec">贏</span>';
+    if(e.result === "halfwin") return '<span class="tag rec">半贏</span>';
+    if(e.result === "lose") return '<span class="tag pass">輸</span>';
+    if(e.result === "halflose") return '<span class="tag pass">半輸</span>';
+    if(e.result === "push") return '<span class="tag small">走盤</span>';
+    if(e.liveState === "in") return '<span class="tag" style="color:var(--red)">進行中</span>';
+    if(new Date(e.date) > new Date()) return '<span class="tag">未開賽</span>';
+    return '<span class="tag">待結算</span>';
+  };
   $("ledgerBox").innerHTML = LEDGER.length ? LEDGER.slice().reverse().map(function(e, ri){
-    var idx = LEDGER.length - 1 - ri;
-    var tag = e.result === "win" ? '<span class="tag rec">贏</span>'
-      : e.result === "lose" ? '<span class="tag pass">輸</span>'
-      : e.result === "push" ? '<span class="tag small">走盤</span>' : '<span class="tag">未結算</span>';
-    return '<div class="entry"><div class="t">' + esc(e.label) + " " + tag + '</div>' +
+    var idx = LEDGER.length - 1 - ri, p = entryProfit(e);
+    var scoreLine = e.finalScore ? "<br>完場比分 " + esc(e.finalScore)
+      : e.liveState === "in" && e.liveScore
+        ? "<br>即時比分 " + esc(e.liveScore) +
+          (e.liveDetail ? "（" + esc(zhStatus(e.liveDetail)) + "）" : "")
+        : "";
+    return '<div class="entry"><div class="t">' + esc(e.label) + " " + tagOf(e) + '</div>' +
       '<div class="m">' + esc(e.sport) + "・" + esc(e.league) + "・" + e.market + "・" + fmtTime(e.date) +
       " 開打<br>模型勝率 " + pct(e.p) + "・賠率 " + e.odds.toFixed(2) + "・期望值 " + signedPct(e.ev) +
       (e.stake ? "・建議注碼 本金 " + pct(e.stake, 1) : "") +
-      "・" + esc(e.verdict) + '</div>' +
-      '<div class="btnrow"><button type="button" data-settle="' + idx + ':win">贏</button>' +
-      '<button type="button" data-settle="' + idx + ':lose">輸</button>' +
-      '<button type="button" data-settle="' + idx + ':push">走盤</button>' +
-      '<button type="button" data-del="' + idx + '">刪除</button></div></div>';
-  }).join("") : '<div class="empty">還沒有紀錄。看到想下的邊，按精選卡的「加入紀錄」。</div>';
-  Array.prototype.forEach.call(document.querySelectorAll("[data-settle]"), function(btn){
-    btn.addEventListener("click", function(){
-      var parts = btn.getAttribute("data-settle").split(":");
-      LEDGER[Number(parts[0])].result = parts[1];
-      renderLedger();
-    });
-  });
+      "・" + esc(e.verdict) + scoreLine +
+      (p != null && e.result !== "pending"
+        ? "<br>損益 <b>" + (p >= 0 ? "+" : "") + p.toFixed(2) + " 單位</b>" : "") +
+      '</div>' +
+      '<div class="btnrow"><button type="button" data-del="' + idx + '">刪除</button></div></div>';
+  }).join("") : '<div class="empty">還沒有紀錄。看到想下的邊，按精選卡的「加入紀錄」，完賽自動結算。</div>';
   Array.prototype.forEach.call(document.querySelectorAll("[data-del]"), function(btn){
     btn.addEventListener("click", function(){
       var removed = LEDGER.splice(Number(btn.getAttribute("data-del")), 1)[0];
@@ -1928,6 +2066,8 @@ function init(){
   manualUpdate();
   renderLedger();
   load(false);
+  autoSettleLedger(true); /* 打開就自動結算已完賽紀錄 */
+  setInterval(function(){ if(!document.hidden) autoSettleLedger(false); }, 60000);
 }
 if(typeof document !== "undefined") init();
 </script>
