@@ -65,7 +65,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--green);outline-o
 .picks{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:640px){.picks{grid-template-columns:1fr 1fr}}
 .pick{border:1px solid rgba(242,193,78,.38);border-radius:var(--radius);padding:15px;background:var(--panel)}
-.pick.watch{border-color:var(--line);background:var(--panel)}
+.pick.watch{border:1px dashed rgba(255,255,255,.28);background:rgba(255,255,255,.02);opacity:.88}
+.pick.watch .pick-rate b{color:var(--muted)}
 .pick-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rank{font-weight:900;color:#241a02;background:var(--gold);border-radius:999px;
   padding:3px 11px;font-size:13px}
@@ -1345,6 +1346,25 @@ try{
 var ADDED_KEYS_INIT = {}; LEDGER.forEach(function(e){ if(e.key) ADDED_KEYS_INIT[e.key] = 1; });
 var ADDED_KEYS = ADDED_KEYS_INIT || {}; /* 已加入紀錄的邊，刷新重繪後仍標示，避免重複加入 */
 function sideKey(s){ return s.game.sport + ":" + s.game.id + ":" + s.market + ":" + s.label; }
+var OPEN_WHY = {}, OPEN_GAMES = {}, OPEN_LEAGUES = {};
+document.addEventListener("toggle", function(ev){
+  var d = ev.target; if(!d || !d.classList) return;
+  if(d.classList.contains("why") && d.getAttribute("data-why-key"))
+    OPEN_WHY[d.getAttribute("data-why-key")] = !!d.open;
+  if(d.classList.contains("game") && d.id) OPEN_GAMES[d.id] = !!d.open;
+  if(d.classList.contains("league") && d.getAttribute("data-league-key"))
+    OPEN_LEAGUES[d.getAttribute("data-league-key")] = !!d.open;
+}, true);
+function addBtnHtml(side, isWatch){
+  if(ADDED_KEYS[sideKey(side)])
+    return '<button type="button" class="gold" data-goto-records="1">已加入・看紀錄</button>';
+  var idx = ALL_SIDES.indexOf(side);
+  if(idx < 0) for(var i=0;i<ALL_SIDES.length;i++)
+    if(sideKey(ALL_SIDES[i]) === sideKey(side)){ idx = i; break; }
+  if(idx < 0) return "";
+  return '<button type="button" class="gold" data-add="' + idx + '">加入紀錄' +
+    (isWatch ? "（觀察・未達標）" : "") + '</button>';
+}
 function sportZh(s){ return s === "nba" ? "籃球" : s === "soccer" ? "足球" : "棒球"; }
 function donutSvg(p){
   var r = 36, c = 2 * Math.PI * r, filled = c * clamp(p, 0, 1);
@@ -1390,16 +1410,12 @@ function pickCard(side, rank, isWatch){
       (side.stake > 0 ? '<span>注碼 <b class="goldtx">本金 ' + pct(side.stake, 1) + '</b></span>' : "") +
       '</div></div>' +
       '<div class="pick-rate"><b class="mono">' + pct(side.p, 1) + '</b><span>模型勝率</span></div></div>' +
-    '<details class="why"><summary>這場盤口與依據</summary><div class="why-body">' +
+     '<details class="why" data-why-key="' + esc(sideKey(side)) + '"' + (OPEN_WHY[sideKey(side)] ? " open" : "") + '><summary>這場盤口與依據</summary><div class="why-body">' +
       oddsRow(g, ALL_SIDES.filter(function(x){ return x.game === g; }), isWatch ? null : side, false) +
       (why ? "<div style=\"margin-top:8px\">" + why + "</div>" : "") +
       (side.warn ? '<div class="warn">注意：' + esc(side.warn) + "</div>" : "") +
     '</div></details>' +
-    (isWatch ? "" : '<div class="pick-actions">' +
-      (ADDED_KEYS[sideKey(side)]
-        ? '<button type="button" class="gold" data-goto-records="1">已加入・看紀錄</button>'
-        : '<button type="button" class="gold" data-add="' + ALL_SIDES.indexOf(side) + '">加入紀錄</button>') +
-      '</div>') + '</article>';
+    '<div class="pick-actions">' + addBtnHtml(side, isWatch) + '</div></article>';
 }
 /* 賠率格子一排：獨贏／讓分／大小分三欄，推薦邊綠色高亮，勝率未滿 50% 變灰 */
 function oddsRow(g, sides, best, pregameOnly){
@@ -1478,7 +1494,8 @@ function liveCard(g, sides, best, now){
     '<div class="sc mono">' + scoreHtml + '</div>' +
     '<div class="tm r">' + esc(g.homeZh) + '</div></div>' +
     oddsRow(g, sides, best, derived) +
-    '<div class="live-note">' + note + '</div></article>';
+    '<div class="live-note">' + note + '</div>' +
+    (best ? '<div class="pick-actions">' + addBtnHtml(best, false) + '</div>' : "") + '</article>';
 }
 function gameCard(g, open){
   var res = analyzeGame(g);
@@ -1521,7 +1538,7 @@ function gameCard(g, open){
   if(ref && ref.warn) notes += '<div class="warn">注意：' + esc(ref.warn) + "</div>";
   if(!g.odds) notes += "<div>這場公開盤口還沒開，刷新後再分析。</div>";
   var searchText = (g.home + " " + g.away + " " + g.homeZh + " " + g.awayZh + " " + g.league).toLowerCase();
-  return '<details class="game" id="game-' + g.sport + "-" + g.id + '" data-search="' + esc(searchText) + '"' + (open ? " open" : "") + '>' +
+  return '<details class="game" id="game-' + g.sport + "-" + g.id + '" data-search="' + esc(searchText) + '"' + ((open || OPEN_GAMES["game-" + g.sport + "-" + g.id]) ? " open" : "") + '>' +
     '<summary><div class="g-row"><div class="g-teams">' +
     '<div class="t"><span class="tag sport">' + sportZh(g.sport) + '</span> ' +
     esc(g.awayZh) + " 對 " + esc(g.homeZh) + '</div>' +
@@ -1529,7 +1546,9 @@ function gameCard(g, open){
       (g.homeRec ? "・戰績 " + esc(g.awayRec || "—") + " / " + esc(g.homeRec) : "") + '</div></div>' +
     '</div>' +
     oddsRow(g, res.sides, started ? null : best, started) + '</summary>' +
-    '<div class="game-body">' + markets + '<div class="notes">' + notes + '</div></div></details>';
+     '<div class="game-body">' + markets + '<div class="notes">' + notes + '</div>' +
+    (best && !started ? '<div class="pick-actions">' + addBtnHtml(best, false) + '</div>' : "") +
+    '</div></details>';
 }
 function leagueBlock(title, games, open, emptyText){
   var pickCount = games.filter(function(g){
@@ -1537,13 +1556,15 @@ function leagueBlock(title, games, open, emptyText){
   }).length;
   var body = games.length ? games.map(function(g){ return gameCard(g, false); }).join("")
     : '<div class="empty">' + emptyText + '</div>';
-  return '<details class="league"' + (open ? " open" : "") + '><summary>' + esc(title) +
+  var lOpen = (title in OPEN_LEAGUES) ? OPEN_LEAGUES[title] : open;
+  return '<details class="league" data-league-key="' + esc(title) + '"' + (lOpen ? " open" : "") + '><summary>' + esc(title) +
     (pickCount ? ' <span class="tag rec">精選 ' + pickCount + ' 場</span>' : "") +
     '<span class="cnt">' + games.length + ' 場</span>' +
     '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>' +
     '</summary><div class="league-body">' + body + '</div></details>';
 }
 function render(data){
+  var keepScrollY = window.scrollY || 0;
   DATA = data;
   var allGames = data.nba.concat(data.soccer, data.mlb);
   try{ updateLedgerFromGames(allGames); }catch(e){}
@@ -1598,7 +1619,7 @@ function render(data){
       PICKS.map(function(s, i){ return pickCard(s, i + 1, false); }).join("") + '</div>' +
       "" +
       (watchPick.length
-        ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
+        ? '<div class="sec-head"><h2>觀察・未達標不下（不是精選）</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
         : "");
   } else if(!preGames.length && !liveGames.length){
@@ -1609,7 +1630,7 @@ function render(data){
     $("heroTitle").textContent = "精選達標 0 邊・今天不下";
     $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、保守≥53%、賠率≥1.50、期望值≥+2%、完整度≥80%、主流聯賽、籃球深盤±10以上不推、同場只推一邊），下面是最接近的邊與差多少，今天不硬推。</div>' +
       (watchPick.length
-        ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
+        ? '<div class="sec-head"><h2>觀察・未達標不下（不是精選）</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
         : "");
   }
@@ -1663,7 +1684,8 @@ function render(data){
     return '<div class="sb"><h3>' + sportZh(sp) + "・" + esc(s.game.league) + '</h3>' +
       '<div class="big">' + esc(s.label) + '</div><p>' + s.market + "・勝率 " + pct(s.p) +
       "・保守 " + pct(s.pLow, 0) + "・賠率 " + s.odds.toFixed(2) + "・期望值 " + signedPct(s.ev) +
-      "・" + s.verdict.label + "<br>" + fmtTime(s.game.date) + " 開打</p></div>";
+      "・" + s.verdict.label + "<br>" + fmtTime(s.game.date) + " 開打</p>" +
+      '<div class="pick-actions">' + addBtnHtml(s, false) + '</div></div>';
   }).join("");
   /* 籃球 */
   var nbaPre = preGames.filter(function(g){ return g.sport === "nba"; });
@@ -1701,6 +1723,8 @@ function render(data){
   $("livePill").textContent = liveGames.length ? ("🔴 滾球 " + liveGames.length + " 場進行中")
     : ("滾球 0 場（目前真的沒比賽）" + (nextG ? "・下一場 " + fmtTime(nextG.date) + " " + nextG.league : ""));
   applySearch();
+  if(keepScrollY > 0 && Math.abs((window.scrollY || 0) - keepScrollY) > 2)
+    window.scrollTo(0, keepScrollY);
 }
 function setMode(mode){
   MODE = mode;
@@ -1723,7 +1747,7 @@ function bindPickButtons(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-add]"), function(btn){
     btn.addEventListener("click", function(){
       var s = ALL_SIDES[Number(btn.getAttribute("data-add"))];
-      if(!s) return;
+      if(!s || ADDED_KEYS[sideKey(s)]) return;
       ADDED_KEYS[sideKey(s)] = 1;
       LEDGER.push({ key: sideKey(s), label: s.label, market: s.market, sport: sportZh(s.game.sport),
         league: s.game.league, leaguePath: s.game.leaguePath || null, gameId: s.game.id,
@@ -2055,7 +2079,9 @@ function refreshData(manual){
   refreshing = true;
   var btn = $("refreshBtn"), label = $("refreshLabel");
   /* 記住展開中的聯賽與場次，刷新後還原，不打斷閱讀 */
-  var openLeagues = [], openGames = [];
+  var openLeagues = [], openGames = [], openWhy = [];
+  Array.prototype.forEach.call(document.querySelectorAll("details.why"), function(d){
+    if(d.open && d.getAttribute("data-why-key")) openWhy.push(d.getAttribute("data-why-key")); });
   Array.prototype.forEach.call(document.querySelectorAll("details.league"), function(d, i){
     if(d.open) openLeagues.push(i); });
   Array.prototype.forEach.call(document.querySelectorAll("details.game"), function(d){
@@ -2066,6 +2092,8 @@ function refreshData(manual){
     Array.prototype.forEach.call(document.querySelectorAll("details.league"), function(d, i){
       if(openLeagues.indexOf(i) >= 0) d.open = true; });
     openGames.forEach(function(id){ var el = $(id); if(el) el.open = true; });
+    Array.prototype.forEach.call(document.querySelectorAll("details.why"), function(d){
+      if(openWhy.indexOf(d.getAttribute("data-why-key")) >= 0) d.open = true; });
     applySearch();
     window.scrollTo(0, scrollY);
     refreshing = false;
