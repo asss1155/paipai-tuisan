@@ -194,7 +194,7 @@ details.help>summary::-webkit-details-marker{display:none}
   background:rgba(8,17,14,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.tabbar-in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar-in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
 .tabbar a{color:var(--muted);text-decoration:none;text-align:center;font-size:13px;font-weight:800;
   padding:9px 2px 8px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .tabbar a svg{width:21px;height:21px}
@@ -265,13 +265,14 @@ details.help>summary::-webkit-details-marker{display:none}
 </div></header>
 
 <main class="wrap">
-  <div class="modebar" style="display:none" role="tablist" aria-label="滾球與未開賽切換">
+  <div class="modebar" role="tablist" aria-label="滾球與未開賽切換">
     <button type="button" id="tabLive" role="tab" aria-selected="false"><span class="livedot" aria-hidden="true"></span>滾球<span class="cnt" id="liveCount">— 場</span></button>
     <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">— 場</span></button>
   </div>
   <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">—</span>・<span id="countPill">—</span>・勝率未滿 50% 不報</p>
-  <div class="search" style="display:none"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
+  <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
 
+  <h2 style="font-size:26px;margin:18px 0 4px">精選</h2>
   <section id="liveZone">
     <div class="sec-head"><h2>🔴 滾球達標</h2><span id="liveMeta"></span></div>
     <div id="livePicksBox"></div>
@@ -287,24 +288,24 @@ details.help>summary::-webkit-details-marker{display:none}
     </details>
   </section>
 
-  <section id="basketball" style="display:none" data-secondary="1" class="preZone">
+  <section id="basketball" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>籃球</h2><span id="nbaMeta">NBA</span><span class="spacer"></span>
       <button type="button" class="small" data-toggle="nbaBox">全部收起</button></div>
     <div id="nbaBox"></div>
   </section>
 
-  <section id="soccer" style="display:none" data-secondary="1" class="preZone">
+  <section id="soccer" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>足球</h2><span class="spacer"></span>
       <button type="button" class="small" id="soccerExpandBtn">全部展開</button></div>
     <div id="soccerBox"></div>
   </section>
 
-  <section id="baseball" style="display:none" data-secondary="1" class="preZone">
+  <section id="baseball" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>棒球</h2><span id="mlbMeta">美職 MLB</span></div>
     <div id="mlbBox"></div>
   </section>
 
-  <section id="manual" style="display:none" data-secondary="1">
+  <section id="manual" data-secondary="1">
     <div class="sec-head"><h2>手算一場</h2></div>
     <div class="panel">
       <p class="sub">自動抓不到的盤口（娛樂城、中職、日職、韓職）貼上來或手填，同一套算法。</p>
@@ -391,7 +392,7 @@ details.help>summary::-webkit-details-marker{display:none}
     </div>
   </details>
   <p class="foot">資料來源：ESPN 公開賽事資料，時間皆為台灣時間。下注前核對你那邊的賠率；資料超過 12 小時精選自動不報。這是分析工具，不保證獲利。</p>
-<details class="help"><summary>其他比賽／手算</summary><div class="help-body"><button type="button" onclick="document.querySelectorAll('[data-secondary]').forEach(e=>e.style.display='');this.parentNode.parentNode.style.display='none'">展開全部</button></div></details></main>
+</main>
 
 <nav class="tabbar" aria-label="主要分區"><div class="tabbar-in">
   <a href="#picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>精選</a>
@@ -1175,7 +1176,8 @@ var STAND_CACHE={};
 function fetchStandings(def){
   if(STAND_CACHE[def[0]]) return Promise.resolve(STAND_CACHE[def[0]]);
   var url="https://site.api.espn.com/apis/v2/sports/"+def[0]+"/standings";
-  return fetch(url).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  var ctl=new AbortController(); setTimeout(function(){ctl.abort();},6000);
+  return fetch(url,{signal:ctl.signal}).then(function(r){ return r.ok?r.json():null; }).then(function(d){
     var map={}, totalGf=0,totalGp=0;
     var walk=function(o){ if(!o||typeof o!=="object")return;
       if(Array.isArray(o.entries)) o.entries.forEach(function(e){
@@ -1191,7 +1193,8 @@ function fetchStandings(def){
 }
 function fetchForm(def, teamId){
   var url="https://site.api.espn.com/apis/site/v2/sports/"+def[0]+"/teams/"+teamId+"/schedule";
-  return fetch(url).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+  var ctl=new AbortController(); setTimeout(function(){ctl.abort();},6000);
+  return fetch(url,{signal:ctl.signal}).then(function(r){ return r.ok?r.json():null; }).then(function(d){
     var evs=((d&&d.events)||[]).filter(function(e){
       return e.competitions&&e.competitions[0]&&e.competitions[0].status&&
         e.competitions[0].status.type&&e.competitions[0].status.type.state==="post"; })
@@ -2037,6 +2040,7 @@ function refreshData(manual){
 function init(){
   $("refreshBtn").addEventListener("click", function(){ refreshData(true); });
   setInterval(function(){ if(!document.hidden) refreshData(false); }, 30000);
+  setTimeout(function(){ var el=$("livePill"); if(el && /查詢中/.test(el.textContent)) el.textContent="抓取較慢，點刷新再試"; }, 12000);
   $("searchBox").addEventListener("input", applySearch);
   $("tabLive").addEventListener("click", function(){
     USER_PICKED_MODE = true; setMode("live");
