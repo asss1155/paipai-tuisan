@@ -20,7 +20,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;color:var(--ink);background:var(--bg);
   font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
-  padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
+  padding-bottom:calc(72px + env(safe-area-inset-bottom,0px));}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .wrap{max-width:780px;margin:0 auto;padding:0 14px 28px}
 section{scroll-margin-top:150px}
@@ -192,8 +192,7 @@ details.help>summary::-webkit-details-marker{display:none}
 /* bottom tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;
   background:rgba(8,17,14,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--line);
-  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  border-bottom:1px solid var(--line)}
 .tabbar-in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabbar a{color:var(--muted);text-decoration:none;text-align:center;font-size:13px;font-weight:800;
   padding:9px 2px 8px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
@@ -275,12 +274,13 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
     <span id="refreshLabel">刷新</span></button>
 </div></header>
 
+
 <main class="wrap">
   <div class="modebar" role="tablist" aria-label="滾球與未開賽切換">
-    <button type="button" id="tabLive" role="tab" aria-selected="false"><span class="livedot" aria-hidden="true"></span>滾球<span class="cnt" id="liveCount">— 場</span></button>
-    <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">— 場</span></button>
+    <button type="button" id="tabLive" role="tab" aria-selected="false"><span class="livedot" aria-hidden="true"></span>滾球<span class="cnt" id="liveCount">0 場</span></button>
+    <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">0 場</span></button>
   </div>
-  <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">—</span>・<span id="countPill">—</span>・勝率未滿 50% 不報</p>
+  <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">載入中</span>・<span id="countPill">達標 0 邊</span>・勝率未滿 50% 不報</p>
   <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
 
   <h2 style="font-size:26px;margin:18px 0 4px">精選</h2>
@@ -402,7 +402,6 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
   </details>
   <p class="foot">資料來源：ESPN 公開賽事資料，時間皆為台灣時間。下注前核對你那邊的賠率；資料超過 12 小時精選自動不報。這是分析工具，不保證獲利。</p>
 </main>
-
 <nav class="tabbar" aria-label="主要分區"><div class="tabbar-in">
   <a href="#picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>精選</a>
   <a href="#basketball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.5 5.5c4 4 4 9 0 13M18.5 5.5c-4 4-4 9 0 13"/></svg>籃球</a>
@@ -410,6 +409,8 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
   <a href="#baseball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M6 4.5c3 3.5 3 11.5 0 15M18 4.5c-3 3.5-3 11.5 0 15"/></svg>棒球</a>
   <a href="#records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>紀錄<span id="recBadge"></span></span></a>
 </div></nav>
+
+
 <script>
 "use strict";
 /* ============ 基本工具 ============ */
@@ -2051,9 +2052,10 @@ function refreshData(manual){
   }).catch(function(){ refreshing=false; if(btn){btn.disabled=false;btn.classList.remove("spinning");label.textContent="刷新";} });
 }
 function init(){
+  try{ render(LIVE_DATA); }catch(e){}
   $("refreshBtn").addEventListener("click", function(){ refreshData(true); });
   setInterval(function(){ if(!document.hidden) refreshData(false); }, 30000);
-  setTimeout(function(){ var el=$("livePill"); if(el && /查詢中/.test(el.textContent)){ el.textContent="資料載入中，先看已抓到的場次"; try{render(LIVE_DATA);}catch(e){} } }, 5000);
+  setTimeout(function(){ var el=$("livePill"); if(el && /查詢中/.test(el.textContent)){ el.textContent="資料載入中，先看已抓到的場次"; try{render(LIVE_DATA);}catch(e){} } }, 3000);
   $("searchBox").addEventListener("input", applySearch);
   $("tabLive").addEventListener("click", function(){
     USER_PICKED_MODE = true; setMode("live");
