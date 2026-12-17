@@ -455,6 +455,10 @@ function amToDec(v){ /* 美式賠率字串 -> 十進位，OFF/空 -> null */
 var fmtTW = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei",
   month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 function fmtTime(iso){ try { return fmtTW.format(new Date(iso)); } catch(e){ return iso; } }
+function twYmd(d){ var p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(d); return p.replace(/-/g,""); }
+function fmtDay(iso){ var t=twYmd(new Date()), g=twYmd(new Date(iso));
+  var tm=twYmd(new Date(Date.now()+86400e3));
+  return (g===t?"今天 ":g===tm?"明天 ":"")+fmtTime(iso); }
 function fmtClock(d){ return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei",
   hour: "2-digit", minute: "2-digit", hour12: false }).format(d); }
 function fmtFull(iso){ return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei",
@@ -1254,7 +1258,7 @@ function fetchAllLive(preserveMode){
   FETCH_STATS={ok:0,fail:0,total:0}; window.FETCH_STATS=FETCH_STATS; window.FETCH_ERR=null;
   var keepMode = preserveMode ? MODE : null;
   var fast=LEAGUE_DEFS.slice(0,14), rest=LEAGUE_DEFS.slice(14);
-  FETCH_STATS.total = fast.length + rest.length*2 + 14*2;
+  FETCH_STATS.total = fast.length + rest.length*3 + 14*3;
   // 首屏：14 個快聯賽無日期抓（滾球+今日未開賽），ind.1 在第一個
   var firstDone=false;
   return poolRun(fast,14,function(def){ return fetchLeague(def,[""]).then(function(games){
@@ -1263,10 +1267,11 @@ function fetchAllLive(preserveMode){
       return games; }); })
   .then(function(lists){
     render(LIVE_DATA);
-    // 背景：其餘聯賽 + 明後天未開賽
-    var d1=new Date(Date.now()+86400e3), d2=new Date(Date.now()+2*86400e3);
-    var jobs=rest.map(function(def){ return function(){ return fetchLeague(def,["",ymd(d1)]); }; })
-      .concat(fast.map(function(def){ return function(){ return fetchLeague(def,[ymd(d1),ymd(d2)]); }; }));
+    // 背景：其餘聯賽 + 台北今天未開賽（ESPN dates 為美國賽程日：
+    // 台北今晚足球與明早 NBA 都在 ESPN 今天那批，舊版只抓明後天會漏掉今天）
+    var d0=twYmd(new Date(Date.now()-86400e3)), d1=twYmd(new Date()), d2=twYmd(new Date(Date.now()+86400e3));
+    var jobs=rest.map(function(def){ return function(){ return fetchLeague(def,["",d1,d2]); }; })
+      .concat(fast.map(function(def){ return function(){ return fetchLeague(def,[d0,d1,d2]); }; }));
     return poolRun(jobs,10,function(f){ return f(); });
   }).then(function(lists){
     lists.forEach(mergeGames);
@@ -1342,7 +1347,7 @@ function pickCard(side, rank, isWatch){
       (g.state === "in"
         ? "比賽中 " + esc(g.awayScore) + " : " + esc(g.homeScore) +
           (g.statusDetail ? "（" + esc(zhStatus(g.statusDetail)) + "）" : "")
-        : fmtTime(g.date) + " 開打") + "</div>" +
+        : fmtDay(g.date) + " 開打") + "</div>" +
       '<div class="pick-nums"><span>賠率 <b class="mono">' + side.odds.toFixed(2) + '</b></span>' +
       '<span>期望值 <b class="mono ' + (side.ev >= 0 ? "pos" : "neg") + '">' + signedPct(side.ev, 2) + '</b></span>' +
       '<span>保守勝率 <b class="mono">' + pct(side.pLow, 1) + '</b></span>' +
@@ -1445,7 +1450,7 @@ function gameCard(g, open){
   var rep = res.sides.filter(reportable).sort(function(a, b){ return b.score - a.score; });
   var best = rep[0];
   var stateTxt = g.state === "in" ? "比賽中 " + (g.awayScore != null ? g.awayScore + " : " + g.homeScore : "")
-    : started ? fmtTime(g.date) + " 已開打" : fmtTime(g.date) + " 開打";
+    : started ? fmtTime(g.date) + " 已開打" : fmtDay(g.date) + " 開打";
   var bestHtml = started
     ? '<div class="b" style="color:var(--muted)">已開打，不再報</div><div class="p">賽前分析僅供對照</div>'
     : best
@@ -1514,7 +1519,8 @@ function render(data){
     .sort(function(a, b){
       if((a.state === "in") !== (b.state === "in")) return a.state === "in" ? -1 : 1;
       return new Date(a.date) - new Date(b.date); });
-  var preGames = allGames.filter(function(g){ return isPreGame(g, now); });
+  var preGames = allGames.filter(function(g){ return isPreGame(g, now); })
+    .sort(function(a,b){ return new Date(a.date)-new Date(b.date); });
   try{ $("liveCount").textContent=liveGames.length+" 場"; $("preCount").textContent=preGames.length+" 場"; $("livePill").textContent=liveGames.length?("🔴 滾球 "+liveGames.length+" 場進行中"):("滾球 0 場（目前真的沒比賽）"); $("updatedPill").textContent="更新 "+fmtTime(data.fetchedAt)+(window.FETCH_STATS?"・抓取 "+window.FETCH_STATS.ok+"/"+window.FETCH_STATS.total:"")+"・未開賽 "+preGames.length+" 場"; }catch(e){}
   ALL_SIDES = [];
   var preSides = [], liveSidesByGame = {};
