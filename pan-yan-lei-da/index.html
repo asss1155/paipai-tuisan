@@ -194,7 +194,7 @@ details.help>summary::-webkit-details-marker{display:none}
   background:rgba(8,17,14,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.tabbar-in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.tabbar-in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabbar a{color:var(--muted);text-decoration:none;text-align:center;font-size:13px;font-weight:800;
   padding:9px 2px 8px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .tabbar a svg{width:21px;height:21px}
@@ -262,7 +262,7 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
 .pick{background:linear-gradient(160deg,rgba(47,208,140,.10),rgba(255,255,255,.04))}
 .sec-head h2{letter-spacing:.02em}
 .tabbar{background:rgba(8,17,14,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-.tabbar a{padding:8px 0 10px;font-size:12.5px}
+.tabbar a{padding:7px 0 8px;font-size:12px;min-height:50px;white-space:nowrap}.tabbar a svg{width:19px;height:19px}.tabbar #recBadge{display:inline;font-size:11px}
 .search input{background:rgba(255,255,255,.07)}
 </style>
 </head>
@@ -293,10 +293,8 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
   <section id="picks" class="preZone">
     <div class="sec-head"><h2 id="heroTitle">未開賽達標</h2></div>
     <div id="picksBox"></div>
-    <details class="help" style="margin-top:14px">
-      <summary>各運動最佳一邊（籃球／足球／棒球）</summary>
-      <div class="help-body"><div class="sportbest" id="sportBestBox"></div></div>
-    </details>
+    <div class="sec-head" style="margin-top:16px"><h2>籃球／足球／棒球最佳一邊</h2></div>
+    <div class="sportbest" id="sportBestBox"></div>
   </section>
 
   <section id="basketball" data-secondary="1" class="preZone">
@@ -410,8 +408,7 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
   <a href="#basketball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.5 5.5c4 4 4 9 0 13M18.5 5.5c-4 4-4 9 0 13"/></svg>籃球</a>
   <a href="#soccer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4h-4.4L8.5 10.5zM12 3v5M20.5 9.5l-5 1M17 19l-2.8-4.5M7 19l2.8-4.5M3.5 9.5l5 1"/></svg>足球</a>
   <a href="#baseball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M6 4.5c3 3.5 3 11.5 0 15M18 4.5c-3 3.5-3 11.5 0 15"/></svg>棒球</a>
-  <a href="#records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>紀錄<span id="recBadge"></span></a>
-  <a href="#manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg>手算</a>
+  <a href="#records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>紀錄<span id="recBadge"></span></span></a>
 </div></nav>
 <script>
 "use strict";
@@ -1159,7 +1156,7 @@ var FETCH_STATS={ok:0,fail:0,total:0}; window.FETCH_STATS=FETCH_STATS;
 function fetchLeague(def, dates){
   var jobs=dates.map(function(dt){
     var url="https://site.api.espn.com/apis/site/v2/sports/"+def[0]+"/scoreboard?limit=100"+(dt?"&dates="+dt:"");
-    var ctl=new AbortController(); var tm=setTimeout(function(){ctl.abort();},7000);
+    var ctl=new AbortController(); var tm=setTimeout(function(){ctl.abort();},4500);
     return fetch(url,{signal:ctl.signal}).then(function(r){
       if(!r.ok) throw new Error("HTTP "+r.status); return r.json();
     }).then(function(d){ clearTimeout(tm); FETCH_STATS.ok++;
@@ -1259,11 +1256,12 @@ function fetchAllLive(preserveMode){
   var fast=LEAGUE_DEFS.slice(0,14), rest=LEAGUE_DEFS.slice(14);
   FETCH_STATS.total = fast.length + rest.length*2 + 14*2;
   // 首屏：14 個快聯賽無日期抓（滾球+今日未開賽），ind.1 在第一個
-  return poolRun(fast,14,function(def){ return fetchLeague(def,[""]); })
+  var firstDone=false;
+  return poolRun(fast,14,function(def){ return fetchLeague(def,[""]).then(function(games){
+      mergeGames(games); LIVE_DATA.fetchedAt=new Date();
+      try{ render(LIVE_DATA); }catch(e){}
+      return games; }); })
   .then(function(lists){
-    if(!LIVE_DATA.nba.length && !LIVE_DATA.soccer.length && !LIVE_DATA.mlb.length)
-      LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
-    lists.forEach(mergeGames);
     render(LIVE_DATA);
     // 背景：其餘聯賽 + 明後天未開賽
     var d1=new Date(Date.now()+86400e3), d2=new Date(Date.now()+2*86400e3);
@@ -1580,6 +1578,10 @@ function render(data){
         ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
         : "");
+  } else if(!preGames.length && !liveGames.length){
+    $("heroTitle").textContent = "未開賽達標載入中…";
+    $("picksBox").innerHTML = '<div class="banner show">正在抓籃球／足球／棒球盤口，抓到立刻顯示達標邊。</div>';
+    $("livePicksBox").innerHTML = '<div class="banner show">滾球載入中，抓到進行中比賽立刻分析。</div>';
   } else {
     $("heroTitle").textContent = "未開賽達標 0 邊・今天不下";
     $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、賠率≥1.50、期望值≥+2%、資料查齊、主流聯賽），下面是最接近的邊與差多少，今天不硬推。</div>' +
@@ -2051,7 +2053,7 @@ function refreshData(manual){
 function init(){
   $("refreshBtn").addEventListener("click", function(){ refreshData(true); });
   setInterval(function(){ if(!document.hidden) refreshData(false); }, 30000);
-  setTimeout(function(){ var el=$("livePill"); if(el && /查詢中/.test(el.textContent)) el.textContent="抓取較慢，點刷新再試"; }, 12000);
+  setTimeout(function(){ var el=$("livePill"); if(el && /查詢中/.test(el.textContent)){ el.textContent="資料載入中，先看已抓到的場次"; try{render(LIVE_DATA);}catch(e){} } }, 5000);
   $("searchBox").addEventListener("input", applySearch);
   $("tabLive").addEventListener("click", function(){
     USER_PICKED_MODE = true; setMode("live");
