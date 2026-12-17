@@ -367,7 +367,7 @@ details.help>summary::-webkit-details-marker{display:none}
           （勝率≥55%、保守勝率≥50%、期望值≥-5%、一場一邊），用比分＋剩餘時間推估勝率，
           與滾球市場去水機率混合、偏離封頂；缺比分時間或滾球賠率就不報。
           分享版快照超過 30 分鐘，滾球精選自動不報，避免照舊比分下注。</li>
-        <li><b>精選門檻</b>（全部要過）：勝率 ≥55%、保守勝率 ≥50%、期望值 ≥-5%（市場水位約3-5%）、賠率在 1.50–2.60 之間、
+        <li><b>精選門檻</b>（全部要過）：勝率 ≥58%、保守勝率 ≥53%、期望值 ≥+2%、資料完整度 ≥80%、只推主流聯賽（小聯賽資料不足不推）、賠率在 1.50–2.60 之間、
           有獨立訊號；一場最多報一邊，避免同場獨贏＋讓分重複下注。達標幾邊就報幾邊，不補觀察卡湊數。</li>
         <li><b>保守勝率</b>：模型勝率扣掉誤差後的數字。資料越缺（例如足球沒有傷兵來源）、
           有球員出賽成疑、或預測與市場差距過大，扣得越多。保守勝率未滿 50% 就不下。</li>
@@ -653,10 +653,19 @@ function mkSide(game, market, label, p, odds, reasons, warn, opts){
     score: p * 100 + ev * 35 };
 }
 /* 能上精選的門檻：勝率與保守勝率都 ≥50%、期望值 ≥-5%（市場水位約3-5%）、賠率在合理區間、有獨立訊號 */
+var MAJOR_SOCCER = { "eng.1":1,"esp.1":1,"ger.1":1,"ita.1":1,"fra.1":1,
+  "uefa.champions":1,"uefa.europa":1,"ned.1":1,"por.1":1 };
+function majorLeague(g){
+  if(g.sport === "soccer") return !!MAJOR_SOCCER[g.leagueCode];
+  return g.leaguePath === "basketball/nba" || g.leaguePath === "baseball/mlb";
+}
 function reportable(s){
-  /* 市場水位約 3-5%，EV 門檻放寬到 -5%，但勝率拉高到 55% 不硬推爛邊 */
-  return s.p >= 0.55 && s.pLow >= 0.50 && s.ev >= -0.05 &&
-    s.odds >= 1.50 && s.odds <= 2.60 && !s.noSignal;
+  /* 2026-12-17 檢討後嚴門檻：沙烏地超兩邊58/62%全輸，主因只靠盤口去水、
+     資料沒查齊還推、EV負的也推。現在：勝率與EV都達標、資料完整度≥80%、
+     只推主流聯賽，否則 PASS 不硬推。滾球同門檻。 */
+  return s.p >= 0.58 && s.pLow >= 0.53 && s.ev >= 0.02 && s.evLow >= -0.02 &&
+    s.odds >= 1.50 && s.odds <= 2.60 && !s.noSignal &&
+    (s.completeness || 0) >= 0.80 && majorLeague(s.game);
 }
 function recordWinPct(rec){ /* "22-5" -> 勝率；"6-4-5" 足球勝和負 -> 場均分/3 */
   if(!rec) return null;
@@ -666,6 +675,7 @@ function recordWinPct(rec){ /* "22-5" -> 勝率；"6-4-5" 足球勝和負 -> 場
     return g > 0 ? (parts[0] * 3 + parts[1]) / (g * 3) : null; }
   return null;
 }
+function hasStatsReady(g){ return !!(g.homeStats && g.awayStats && g.leagueAvg); }
 function analyzeGame(g){
   var sides = [], notes = [];
   if(!g.odds || g.state !== "pre") return { sides: sides, notes: notes };
@@ -693,10 +703,14 @@ function analyzeGame(g){
       { label: "本季攻防", ok: !!(g.homeStats && g.awayStats) },
       { label: "近五場狀態", ok: !!(fH && fA) },
       { label: "本季戰績", ok: !!(g.homeRec && g.awayRec) },
+      { label: "排名", ok: !!(g.homeRank && g.awayRank) },
+      { label: "主客場戰績", ok: !!(g.homeSplit && g.awaySplit) },
       { label: "盤口移動", ok: o.spOpenLine != null || o.totOpenLine != null },
       { label: "傷兵", ok: false } /* 足球傷兵公開來源未提供，明示缺項 */
     ];
-    var soccerOpts = { unc: 0.028, checks: soccerChecks };
+    var soccerMissing = soccerChecks.filter(function(c){ return !c.ok; }).length;
+    var soccerOpts = { unc: 0.028 + soccerMissing * 0.008, checks: soccerChecks,
+      noSignal: !(hasStatsReady(g) && fH && fA) };
     /* 卜瓦松：找主客期望進球，貼合去水機率與大小分盤口 */
     var total = o.totLine || 2.5, best = null;
     for(var lh = 0.15; lh <= 4.2; lh += 0.05){
@@ -749,6 +763,8 @@ function analyzeGame(g){
     var baseR = ["市場去水 " + pct(dv[0], 0) + "／和 " + pct(dv[1], 0) + "／" + pct(dv[2], 0),
                  (hasStats ? "攻防推估期望進球 " : "期望進球 ") + lamH.toFixed(2) + " : " + lamA.toFixed(2)];
     if(g.homeRec && g.awayRec) baseR.push("戰績 " + H + " " + g.homeRec + "、" + A + " " + g.awayRec);
+    if(g.homeRank && g.awayRank) baseR.push("排名 " + H + " 第" + g.homeRank + "、" + A + " 第" + g.awayRank);
+    if(g.homeSplit && g.awaySplit) baseR.push("主客場 " + H + " 主場 " + g.homeSplit + "、" + A + " 客場 " + g.awaySplit);
     if(fH && fA) baseR.push("近五場 " + H + " " + fH.res + "、" + A + " " + fA.res);
     sides.push(mkSide(g, "獨贏", H + " 獨贏", mH, o.mlH, baseR, warn, soccerOpts));
     sides.push(mkSide(g, "獨贏", "和局", mD, o.mlD, baseR, warn, soccerOpts));
@@ -1120,7 +1136,7 @@ function parseEvent(e, def){
     date:e.date, state:st.type?st.type.state:"pre",
     statusDetail: st.type ? (st.type.shortDetail||st.type.detail||"") : "",
     displayClock: st.displayClock||"", period: st.period||null,
-    home:home.team.displayName, away:away.team.displayName,
+    home:home.team.displayName, away:away.team.displayName, homeId:String(home.team.id), awayId:String(away.team.id),
     homeZh:zhTeam(home.team.displayName), awayZh:zhTeam(away.team.displayName),
     homeRec:rec(home), awayRec:rec(away), homeSplit:split(home), awaySplit:split(away),
     homeScore:home.score!=null?String(home.score):"0", awayScore:away.score!=null?String(away.score):"0",
@@ -1154,6 +1170,62 @@ function poolRun(items,n,fn){
   return Promise.all(ws).then(function(){return out;});
 }
 var LIVE_DATA={nba:[],soccer:[],mlb:[],fetchedAt:new Date(),live:true};
+/* 查齊資料：主流足球聯賽抓 standings（排名/攻防）＋球隊近五場，查不到就缺項降信心、不推 */
+var STAND_CACHE={};
+function fetchStandings(def){
+  if(STAND_CACHE[def[0]]) return Promise.resolve(STAND_CACHE[def[0]]);
+  var url="https://site.api.espn.com/apis/v2/sports/"+def[0]+"/standings";
+  return fetch(url).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+    var map={}, totalGf=0,totalGp=0;
+    var walk=function(o){ if(!o||typeof o!=="object")return;
+      if(Array.isArray(o.entries)) o.entries.forEach(function(e){
+        var st={}; (e.stats||[]).forEach(function(x){ st[x.name]=x.value; });
+        if(e.team&&st.gamesPlayed){ map[String(e.team.id)]={gf:st.pointsFor||0,ga:st.pointsAgainst||0,
+          gp:st.gamesPlayed,rank:st.rank||null};
+          totalGf+=st.pointsFor||0; totalGp+=st.gamesPlayed; } });
+      Object.keys(o).forEach(function(k){ walk(o[k]); }); };
+    if(d) walk(d);
+    var out={map:map, avg: totalGp? totalGf/totalGp : null};
+    STAND_CACHE[def[0]]=out; return out;
+  }).catch(function(){ return {map:{},avg:null}; });
+}
+function fetchForm(def, teamId){
+  var url="https://site.api.espn.com/apis/site/v2/sports/"+def[0]+"/teams/"+teamId+"/schedule";
+  return fetch(url).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+    var evs=((d&&d.events)||[]).filter(function(e){
+      return e.competitions&&e.competitions[0]&&e.competitions[0].status&&
+        e.competitions[0].status.type&&e.competitions[0].status.type.state==="post"; })
+      .sort(function(a,b){ return new Date(b.date)-new Date(a.date); }).slice(0,5);
+    if(evs.length<3) return null;
+    var w=0,dr=0,l=0,gf=0,ga=0,res="",last=evs[0].date;
+    evs.forEach(function(e){ var cs=e.competitions[0].competitors;
+      var me=cs.filter(function(c){return String(c.team.id)===String(teamId);})[0];
+      var op=cs.filter(function(c){return String(c.team.id)!==String(teamId);})[0];
+      if(!me||!op) return;
+      var ms=parseFloat(me.score&&me.score.value!=null?me.score.value:me.score);
+      var os=parseFloat(op.score&&op.score.value!=null?op.score.value:op.score);
+      if(!isFinite(ms)||!isFinite(os)) return;
+      gf+=ms; ga+=os;
+      if(ms>os){w++;res+="勝";} else if(ms===os){dr++;res+="和";} else {l++;res+="負";} });
+    return {w:w,d:dr,l:l,gf:gf/evs.length,ga:ga/evs.length,res:res,last:last};
+  }).catch(function(){ return null; });
+}
+function enrichGames(){
+  var majors=LEAGUE_DEFS.filter(function(d){ return d[2]==="soccer" &&
+    ["eng.1","esp.1","ger.1","ita.1","fra.1","uefa.champions","uefa.europa","ned.1","por.1"]
+    .indexOf(d[0].replace("soccer/",""))>=0; });
+  return poolRun(majors,6,function(def){ return fetchStandings(def).then(function(st){
+    LIVE_DATA.soccer.forEach(function(g){ if(g.leaguePath!==def[0])return;
+      var h=st.map[g.homeId], a=st.map[g.awayId];
+      if(h&&a){ g.homeStats=h; g.awayStats=a; g.homeRank=h.rank; g.awayRank=a.rank; g.leagueAvg=st.avg; } });
+  }); }).then(function(){
+    var cand=LIVE_DATA.soccer.filter(function(g){ return g.state==="pre"&&g.odds&&g.homeStats; }).slice(0,24);
+    var jobs=[]; cand.forEach(function(g){ var def=LEAGUE_DEFS.filter(function(d){return d[0]===g.leaguePath;})[0];
+      jobs.push(function(){ return fetchForm(def,g.homeId).then(function(f){ if(f)g.formHome=f; }); });
+      jobs.push(function(){ return fetchForm(def,g.awayId).then(function(f){ if(f)g.formAway=f; }); }); });
+    return poolRun(jobs,8,function(f){ return f(); });
+  });
+}
 function mergeGames(games){
   var now=Date.now();
   ["nba","soccer","mlb"].forEach(function(k){ LIVE_DATA[k]=LIVE_DATA[k].filter(function(g){
@@ -1186,6 +1258,8 @@ function fetchAllLive(preserveMode){
     return poolRun(jobs,10,function(f){ return f(); });
   }).then(function(lists){
     lists.forEach(mergeGames);
+    return enrichGames().catch(function(){});
+  }).then(function(){
     LIVE_DATA.fetchedAt=new Date();
     render(LIVE_DATA);
     if(window.FETCH_ERR && FETCH_STATS.ok===0)
@@ -1231,8 +1305,10 @@ function donutSvg(p){
 function gateFailReason(side){
   if(side.p < 0.50) return "勝率未滿 50%，不報";
   if(side.pLow < 0.50) return "保守勝率 " + pct(side.pLow) + " 未滿 50%，不下";
-  if(side.p < 0.55) return "勝率 " + pct(side.p) + " 未達精選 55%，不下";
-  if(side.ev < -0.05) return "期望值 " + signedPct(side.ev, 2) + " 低於 -5% 門檻，差 " + pct(-0.05 - side.ev) + "，不下";
+  if(side.p < 0.58) return "勝率 " + pct(side.p) + " 未達精選 58%，不下";
+  if(side.ev < 0.02) return "期望值 " + signedPct(side.ev, 2) + " 未達 +2% 門檻，不下";
+  if((side.completeness||0) < 0.80) return "資料未查齊（完整度 " + Math.round((side.completeness||0)*100) + "%），不下";
+  if(!majorLeague(side.game)) return "非主流聯賽、資料不足，不推";
   if(side.odds < 1.50 || side.odds > 2.60) return "賠率低於 1.50，不報";
   if(side.noSignal) return "無獨立訊號，不下";
   return reportable(side) ? "達標" : "未達標，不下";
@@ -1492,7 +1568,7 @@ function render(data){
         : "");
   } else {
     $("heroTitle").textContent = "精選 0 邊・今天不下";
-    $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥55%、賠率≥1.50、期望值≥-5%），下面是最接近的邊與差多少，今天不硬推。</div>' +
+    $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、賠率≥1.50、期望值≥+2%、資料查齊、主流聯賽），下面是最接近的邊與差多少，今天不硬推。</div>' +
       (watchPick.length
         ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
