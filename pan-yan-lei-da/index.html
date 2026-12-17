@@ -373,13 +373,13 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
           逐場明細裡低於 50% 的邊會變灰並標「不報」，只留作對照。</li>
         <li><b>滾球與未開賽分開</b>：上方切換就是娛樂城的分區。已開打的場次只出現在滾球區，
           未開賽精選與各運動列表只放還沒開打的，不混排。滾球精選門檻與未開賽相同
-          （勝率≥55%、保守勝率≥50%、期望值≥-5%、一場一邊），用比分＋剩餘時間推估勝率，
+          （勝率≥58%、保守勝率≥53%、期望值≥+2%、完整度≥80%、主流聯賽、籃球深盤讓分±10以上不推、同場只推一邊），用比分＋剩餘時間推估勝率，
           與滾球市場去水機率混合、偏離封頂；缺比分時間或滾球賠率就不報。
           分享版快照超過 30 分鐘，滾球精選自動不報，避免照舊比分下注。</li>
         <li><b>精選門檻</b>（全部要過）：勝率 ≥58%、保守勝率 ≥53%、期望值 ≥+2%、資料完整度 ≥80%、只推主流聯賽（小聯賽資料不足不推）、賠率在 1.50–2.60 之間、
-          有獨立訊號；一場最多報一邊，避免同場獨贏＋讓分重複下注。達標幾邊就報幾邊，不補觀察卡湊數。</li>
+          有獨立訊號；<b>籃球讓分絕對值≥10的深盤一律不進精選</b>（受讓方也一樣，垃圾時間/輪休誤差大）；<b>同場只推一邊</b>，程式強制去重只留勝率/EV最高那邊，獨贏＋讓分不會同時推。達標幾邊就報幾邊，不補觀察卡湊數。</li>
         <li><b>保守勝率</b>：模型勝率扣掉誤差後的數字。資料越缺（例如足球沒有傷兵來源）、
-          有球員出賽成疑、或預測與市場差距過大，扣得越多。保守勝率未滿 50% 就不下。</li>
+          有球員出賽成疑、或預測與市場差距過大，扣得越多。保守勝率未滿 53% 就不進精選。</li>
         <li><b>去水機率</b>：把莊家水錢拿掉後市場真正認為的機率，當基準；模型只能小幅偏離市場，偏離幅度有封頂，
           冷門邊的封頂更嚴，避免算出假邊際。</li>
         <li><b>籃球</b>：市場去水混合 ESPN 勝率預測、近五場狀態、休息天數（由上一場日期實算）、傷兵、主客場戰績；
@@ -390,8 +390,7 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
           檢查清單會標「缺傷兵」，完整度與信心因此較低。</li>
         <li><b>期望值（EV）</b>＝模型勝率 × 賠率 − 1。<b>建議注碼</b>＝四分之一凱利，上限本金 2%，
           虧損時自動縮小，不凹單。</li>
-        <li><b>判定</b>：期望值 ≥3% 且勝率 ≥53%＝推薦；期望值 ≥-5%（市場水位約3-5%） 且勝率 ≥52%＝謹慎小注；
-          其餘觀察或 PASS。觀察區會寫明卡在哪一關。</li>
+        <li><b>判定</b>：只有全過精選門檻才標「推薦」；其餘一律觀察或 PASS，不再有負期望值的「謹慎小注」。觀察區會寫明卡在哪一關。</li>
         <li><b>時效</b>：場次一開打就離開未開賽區、賽前推薦自動取消；資料超過 12 小時精選自動清空，避免照舊盤口下注。
           賠率是公開盤口（DraftKings 經 ESPN），跟你娛樂城的數字可能不同，差距大就用「手算一場」重算。</li>
         <li>這是分析工具，不連娛樂城、不登入、不自動下注，也不保證獲利。長期過盤率能到 55% 就很強；
@@ -637,35 +636,54 @@ var INJ_ZH = { "Out":"確定缺陣", "Day-To-Day":"出賽成疑", "Questionable"
 function injZh(s){ return INJ_ZH[s] || s; }
 
 /* ============ 分析模型 ============ */
+/* 2026-12-17 四邊全輸檢討（火箭-15、塞爾提克-12深盤沒過）：
+   籃球讓分絕對值 >=10 一律不進精選。深盤尾段垃圾時間/輪休讓過盤率
+   模型誤差放大，勝率再高也不推；受讓方同樣排除，避免換邊硬推。 */
+var DEEP_SPREAD_BASKETBALL = 10;
+function spreadLineOf(market, label){
+  if(market !== "讓分") return null;
+  var m = String(label || "").match(/([+-]?\d+(?:\.\d+)?)\s*$/);
+  return m ? Number(m[1]) : null;
+}
+function isDeepSpread(side){
+  return !!(side && side.game && side.game.sport === "nba" &&
+    side.market === "讓分" && side.line != null &&
+    Math.abs(side.line) >= DEEP_SPREAD_BASKETBALL);
+}
 function verdictOf(p, ev){
-  /* 硬規則：勝率未滿 50% 一律不報，不管期望值多高（冷門高賠率最容易灌水） */
+  /* 硬規則：勝率未滿 50% 一律不報；推薦標籤與精選門檻一致，
+     不再有負EV「謹慎小注」這種半推標籤（魔術獨贏就是這樣輸的）。 */
   if(p < 0.50) return { key:"pass", label:"不報（勝率未滿 50%）" };
-  if(ev >= 0.015 && p >= 0.53) return { key:"rec", label:"推薦" };
-  if(ev >= -0.05 && p >= 0.55) return { key:"small", label:"謹慎小注" };
-  if(ev >= -0.08 && p >= 0.52) return { key:"watch", label:"最接近・不下" };
+  if(ev >= 0.02 && p >= 0.58) return { key:"rec", label:"推薦" };
+  if(p >= 0.52) return { key:"watch", label:"最接近・不下" };
   return { key:"pass", label:"PASS（不下）" };
 }
 function mkSide(game, market, label, p, odds, reasons, warn, opts){
   p = clamp(p, 0.01, 0.99);
   opts = opts || {};
   var ev = p * odds - 1;
+  var line = opts.line != null ? opts.line : spreadLineOf(market, label);
   var v = verdictOf(p, ev);
+  if(game && game.sport === "nba" && market === "讓分" &&
+     line != null && Math.abs(line) >= DEEP_SPREAD_BASKETBALL)
+    v = { key:"pass", label:"深盤不推（讓分 ±" + Math.abs(line) + "）" };
   /* 保守勝率：把模型誤差扣掉後還剩多少。資料越缺、誤差越大，扣越多 */
   var unc = opts.unc != null ? opts.unc : 0.025;
   var pLow = clamp(p - unc, 0.01, 0.99);
   var kelly = odds > 1 ? ev / (odds - 1) : 0;
-  var stake = (v.key === "rec" || v.key === "small")
+  var stake = (v.key === "rec")
     ? clamp(kelly / 4, 0, 0.02) : 0; /* 四分之一凱利，上限本金 2% */
   return { game: game, market: market, label: label, p: p, odds: odds, ev: ev,
     breakeven: 1 / odds, verdict: v, reasons: reasons || [], warn: warn || null,
     unc: unc, pLow: pLow, evLow: pLow * odds - 1, stake: stake,
     checks: opts.checks || [], noSignal: !!opts.noSignal, disagree: !!opts.disagree,
+    line: line,
     completeness: opts.checks && opts.checks.length
       ? opts.checks.filter(function(c){ return c.ok; }).length / opts.checks.length : 0,
     /* 排序以勝率為主、期望值為輔，避免高賠率冷門邊排前面拉低勝率 */
     score: p * 100 + ev * 35 };
 }
-/* 能上精選的門檻：勝率與保守勝率都 ≥50%、期望值 ≥-5%（市場水位約3-5%）、賠率在合理區間、有獨立訊號 */
+/* 能上精選的門檻見 reportable()：嚴門檻＋深盤排除＋主流聯賽 */
 var MAJOR_SOCCER = { "eng.1":1,"esp.1":1,"ger.1":1,"ita.1":1,"fra.1":1,
   "uefa.champions":1,"uefa.europa":1,"ned.1":1,"por.1":1 };
 function majorLeague(g){
@@ -677,9 +695,25 @@ function reportable(s){
      資料沒查齊還推、EV負的也推。現在：勝率與EV都達標、資料完整度≥80%、
      只推主流聯賽，否則 PASS 不硬推。滾球同門檻。 */
   return s.p >= 0.58 && s.pLow >= 0.53 && s.ev >= 0.02 && s.evLow >= -0.02 &&
-    s.odds >= 1.50 && s.odds <= 2.60 && !s.noSignal &&
+    s.odds >= 1.50 && s.odds <= 2.60 && !s.noSignal && !isDeepSpread(s) &&
     (s.completeness || 0) >= 0.80 && majorLeague(s.game);
 }
+/* 同場只推一邊（程式強制）：依勝率、EV排序後逐邊取，
+   同一場已取過就跳過其餘邊（獨贏/讓分/大小分全算同一場）。
+   excludeGames 可傳入已占用的場次（觀察區不得與精選同場重複）。 */
+function dedupeOnePerGame(sides, limit, excludeGames){
+  var seen = {};
+  (excludeGames || []).forEach(function(k){ seen[k] = 1; });
+  var out = [];
+  sides.slice().sort(function(a, b){ return b.p - a.p || b.ev - a.ev; })
+    .forEach(function(s){
+      var k = s.game.sport + ":" + s.game.id;
+      if(out.length >= limit || seen[k]) return;
+      seen[k] = 1; out.push(s);
+    });
+  return out;
+}
+function gameKeyOf(s){ return s.game.sport + ":" + s.game.id; }
 function recordWinPct(rec){ /* "22-5" -> 勝率；"6-4-5" 足球勝和負 -> 場均分/3 */
   if(!rec) return null;
   var parts = String(rec).split("-").map(Number);
@@ -941,7 +975,7 @@ function parseClockMin(clock){ /* "5:32" -> 5.53 分鐘 */
   return m ? Number(m[1]) + Number(m[2]) / 60 : null;
 }
 /* 滾球分析：比分＋剩餘時間推估，與滾球市場去水混合，偏離封頂；
-   門檻與未開賽相同：勝率未滿 50% 不報、保守勝率≥50%、期望值≥-5%、一場一邊 */
+   門檻與未開賽相同：勝率≥58%、保守≥53%、EV≥+2%、完整度≥80%、深盤不推、同場一邊 */
 function analyzeLive(g){
   var sides = [], notes = [];
   if(g.state !== "in" || !g.odds) return { sides: sides, notes: notes };
@@ -1320,8 +1354,10 @@ function donutSvg(p){
     'stroke-linecap="round" stroke-dasharray="' + filled.toFixed(1) + ' ' + c.toFixed(1) + '"/></svg>';
 }
 function gateFailReason(side){
+  if(isDeepSpread(side)) return "深盤讓分 ±" + Math.abs(side.line) +
+    " 不推（≥10 垃圾時間/輪休誤差大），不進精選";
   if(side.p < 0.50) return "勝率未滿 50%，不報";
-  if(side.pLow < 0.50) return "保守勝率 " + pct(side.pLow) + " 未滿 50%，不下";
+  if(side.pLow < 0.53) return "保守勝率 " + pct(side.pLow) + " 未達精選 53%，不下";
   if(side.p < 0.58) return "勝率 " + pct(side.p) + " 未達精選 58%，不下";
   if(side.ev < 0.02) return "期望值 " + signedPct(side.ev, 2) + " 未達 +2% 門檻，不下";
   if((side.completeness||0) < 0.80) return "資料未查齊（完整度 " + Math.round((side.completeness||0)*100) + "%），不下";
@@ -1532,39 +1568,20 @@ function render(data){
   });
   /* 滾球精選：門檻與未開賽相同，一場一邊；快照超過 30 分鐘比分已舊，滾球不報 */
   var liveStale = false;
-  LIVE_PICKS = [];
-  if(!stale && !liveStale){
-    var liveSeen = {};
-    ALL_SIDES.filter(function(s){ return s.game.state === "in" && reportable(s); })
-      .sort(function(a, b){ return b.score - a.score; })
-      .forEach(function(s){
-        var k = s.game.sport + s.game.id;
-        if(LIVE_PICKS.length >= 6 || liveSeen[k]) return;
-        liveSeen[k] = 1; LIVE_PICKS.push(s);
-      });
-  }
+  LIVE_PICKS = (!stale && !liveStale)
+    ? dedupeOnePerGame(ALL_SIDES.filter(function(s){
+        return s.game.state === "in" && reportable(s); }), 6)
+    : [];
   var liveBestByGame = {};
   LIVE_PICKS.forEach(function(s){ liveBestByGame[s.game.sport + s.game.id] = s; });
-  var qualified = stale ? [] : preSides.filter(reportable)
-    .sort(function(a, b){ return b.p - a.p || b.ev - a.ev; });
-  PICKS = [];
+  /* 精選：同場只留勝率/EV最高一邊，程式強制去重 */
+  PICKS = stale ? [] : dedupeOnePerGame(preSides.filter(reportable), 6);
   var seenGame = {};
-  qualified.forEach(function(s){
-    var k = s.game.sport + s.game.id;
-    if(PICKS.length >= 6 || seenGame[k]) return; /* 一場最多一邊，避免同場重複下注 */
-    seenGame[k] = 1; PICKS.push(s);
-  });
+  PICKS.forEach(function(s){ seenGame[gameKeyOf(s)] = 1; });
   /* 觀察區：勝率夠高但未達標的邊，明說卡在哪一關，不下、不加紀錄 */
-  var watch = stale ? [] : preSides.filter(function(s){
-      return s.p >= 0.50 && s.odds >= 1.50 && s.odds <= 2.60 && !reportable(s) &&
-        !seenGame[s.game.sport + s.game.id];
-    }).sort(function(a, b){ return b.p - a.p || b.ev - a.ev; });
-  var watchPick = [], watchSeen = {};
-  watch.forEach(function(s){
-    var k = s.game.sport + s.game.id;
-    if(watchPick.length >= 3 || watchSeen[k]) return;
-    watchSeen[k] = 1; watchPick.push(s);
-  });
+  var watchPick = stale ? [] : dedupeOnePerGame(preSides.filter(function(s){
+      return s.p >= 0.50 && s.odds >= 1.50 && s.odds <= 2.60 && !reportable(s);
+    }), 3, PICKS.map(gameKeyOf));
   var withOdds = allGames.filter(function(g){
     return g.odds && g.state === "pre" && new Date(g.date) > now; }).length;
   var funnel = "未開賽掃描 " + preGames.length + " 場・有盤口 " + withOdds + " 場・逐邊分析 " +
@@ -1590,7 +1607,7 @@ function render(data){
     $("livePicksBox").innerHTML = '<div class="banner show">滾球載入中，抓到進行中比賽立刻分析。</div>';
   } else {
     $("heroTitle").textContent = "精選達標 0 邊・今天不下";
-    $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、賠率≥1.50、期望值≥+2%、資料查齊、主流聯賽），下面是最接近的邊與差多少，今天不硬推。</div>' +
+    $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊（精選需勝率≥58%、保守≥53%、賠率≥1.50、期望值≥+2%、完整度≥80%、主流聯賽、籃球深盤±10以上不推、同場只推一邊），下面是最接近的邊與差多少，今天不硬推。</div>' +
       (watchPick.length
         ? '<div class="sec-head"><h2>最接近・不下</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
@@ -1631,9 +1648,8 @@ function render(data){
   }
   /* 各運動最佳一邊：只報達標邊，沒有就明說，絕不拿低勝率邊充數 */
   $("sportBestBox").innerHTML = ["nba", "soccer", "mlb"].map(function(sp){
-    var pool = stale ? [] : preSides.filter(function(s){
-      return s.game.sport === sp && reportable(s); })
-      .sort(function(a, b){ return b.score - a.score; });
+    var pool = stale ? [] : dedupeOnePerGame(preSides.filter(function(s){
+      return s.game.sport === sp && reportable(s); }), 6);
     var games = sp === "nba" ? data.nba : sp === "soccer" ? data.soccer : data.mlb;
     if(!pool.length){
       var why = stale ? "資料已過期，不報。"
@@ -1674,7 +1690,9 @@ function render(data){
     leagueBlock("美職 MLB", mlbPre, !mlbFar, "未開賽區目前沒有美職賽事（已開打的在滾球區）。") +
     '';
   /* 狀態列 */
-  $("countPill").innerHTML = "達標 <b>" + (PICKS.length + LIVE_PICKS.length) + " 邊</b>";
+  var deepCut = ALL_SIDES.filter(isDeepSpread).length;
+  $("countPill").innerHTML = "達標 <b>" + (PICKS.length + LIVE_PICKS.length) +
+    " 邊</b>・深盤擋下 " + deepCut + " 邊・同場只推一邊";
   $("updatedPill").textContent = "更新 " + fmtTime(data.fetchedAt) + (window.FETCH_STATS ? "・抓取 " + window.FETCH_STATS.ok + "/" + window.FETCH_STATS.total + (window.FETCH_STATS.fail ? "（失敗 " + window.FETCH_STATS.fail + "）" : "") : "");
   bindPickButtons();
   bindModeButtons();
@@ -1979,11 +1997,15 @@ function manualUpdate(){
   var v = verdictOf(best.p, best.ev);
   var vig = (1 / oa + 1 / ob - 1);
   var pLow = best.p - 0.025; /* 手算沒有獨立資料，保守勝率多扣一點 */
-  var ok = (v.key === "rec" || v.key === "small") && pLow >= 0.50;
+  var deepManual = L.market === "spread" && isFinite(L.line) &&
+    Math.abs(L.line) >= DEEP_SPREAD_BASKETBALL;
+  var ok = v.key === "rec" && pLow >= 0.53 && !deepManual;
   box.innerHTML = '<div class="big">' + (!ok
-      ? "這場不下（" + (best.p < 0.50 ? "勝率未滿 50%，不報"
-          : best.ev < 0.015 ? "期望值未達 1.5% 門檻"
-          : pLow < 0.50 ? "保守勝率未滿 50%" : v.label) + "）"
+      ? "這場不下（" + (deepManual ? "深盤讓分 ±" + Math.abs(L.line) + " 不推"
+          : best.p < 0.50 ? "勝率未滿 50%，不報"
+          : best.p < 0.58 ? "勝率未達精選 58%"
+          : best.ev < 0.02 ? "期望值未達 +2% 門檻"
+          : pLow < 0.53 ? "保守勝率未達 53%" : v.label) + "）"
       : v.label + "：" + esc(best.label)) + '</div>' +
     "<p>" + esc(L.A) + " 勝率 " + pct(pA) + "、期望值 " + signedPct(evA) + "；" +
     esc(L.B) + " 勝率 " + pct(pB) + "、期望值 " + signedPct(evB) +
