@@ -92,7 +92,7 @@ table.score{width:100%;border-collapse:collapse;background:rgba(0,0,0,.55);color
 table.score th,table.score td{padding:9px 6px;text-align:center;border-bottom:1px solid rgba(255,255,255,.18);font-weight:400}
 table.score td.tm{text-align:left}
 table.score td.tot{color:#ffe600;font-weight:700}
-.analysis{background:#fff;margin:0;padding:12px 14px;font-size:14.5px;line-height:1.75;color:#333;border-bottom:1px solid #e3e3e3}
+.analysis{background:#fff;margin:0;padding:9px 14px;font-size:14.5px;line-height:1.6;color:#333;border-bottom:1px solid #e3e3e3}
 .live-note{background:#fff;padding:12px 14px;font-size:14.5px;line-height:1.75;border-bottom:1px solid #e3e3e3}
 details.mktfold{background:#fff;border-bottom:1px solid #eee}
 details.mktfold>summary{list-style:none;cursor:pointer;padding:15px 14px 15px 58px;font-size:17px;position:relative}
@@ -104,12 +104,12 @@ details.mktfold .why-body{padding:0 12px 10px}
 .side .mkt-odds{color:#319b7d;font-weight:700;font-size:17px;text-align:right}
 .side .mkt-odds small{display:block;color:#888;font-size:11.5px;font-weight:400}
 .side .mkt-wp{color:#e60012;font-weight:700;min-width:86px;text-align:right}
-.pick-actions{padding:12px;background:#fff}
-.pick-actions button{width:100%;background:#34a37e;color:#fff;font-size:17px;font-weight:700;padding:13px;border-radius:6px}
+.pick-actions{padding:6px 0 2px;background:#fff}
+.pick-actions button{width:100%;background:#34a37e;color:#fff;font-size:15px;font-weight:700;padding:8px;border-radius:6px}
 .pick-actions button.gold{background:#f2c14e;color:#333}
 /* 精選/觀察卡：白底列 */
 .picks{background:#fff}
-article.pick{display:block;background:#fff;border-bottom:1px solid #e3e3e3;padding:12px 14px}
+article.pick{display:block;background:#fff;border-bottom:1px solid #e3e3e3;padding:9px 14px}
 article.pick.watch{background:#fff}
 .pick-main{display:flex;gap:12px;align-items:center}
 .pick-info{flex:1;min-width:0}
@@ -120,7 +120,7 @@ article.pick.watch .pick-name{color:#555}
 .pick-nums{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:14.5px;color:#333}
 .pick-nums .od,.goldtx{color:#319b7d}
 .pick-rate{text-align:right}
-.pick-rate b{font-size:26px;color:#319b7d}
+.pick-rate b{font-size:22px;color:#319b7d}
 article.pick.watch .pick-rate b{color:#d99a00}
 .pick-rate span{display:block;color:#888;font-size:12px}
 .banner{display:none;background:#fff;padding:14px;font-size:15px;line-height:1.7;color:#333;border-bottom:1px solid #e3e3e3}
@@ -172,7 +172,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
   </div>
   <div class="brownbar"><span class="pill" id="sportPill">籃球</span><span class="sp"></span><span class="go">›</span></div>
   <div class="search" id="searchRow"><input id="searchBox" type="search" placeholder="搜尋球隊（中文或英文原名）" aria-label="搜尋球隊"></div>
-  <p class="statusline"><span id="livePill">查詢中…</span>・<span id="updatedPill">載入中</span>・<span id="countPill">達標 0 邊</span></p>
+  <p class="statusline" style="display:none"><span id="livePill">查詢中…</span>・<span id="updatedPill">載入中</span>・<span id="countPill">達標 0 邊</span></p>
 </div></header>
 <main class="wrap">
 <section id="liveZone">
@@ -187,26 +187,24 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
   </section>
 
   <section id="basketball" data-secondary="1" class="preZone">
-    <div class="sec-head"><h2>籃球</h2><span id="nbaMeta">NBA</span><span class="spacer"></span>
-      <button type="button" class="small" data-toggle="nbaBox">全部收起</button></div>
+    <div class="sec-head"><h2>籃球</h2><span id="nbaMeta" style="display:none"></span></div>
     <div id="nbaBox"></div>
   </section>
 
   <section id="soccer" data-secondary="1" class="preZone">
-    <div class="sec-head"><h2>足球</h2><span class="spacer"></span>
-      <button type="button" class="small" id="soccerExpandBtn">全部展開</button></div>
+    <div class="sec-head"><h2>足球</h2></div>
     <div id="soccerBox"></div>
   </section>
 
   <section id="baseball" data-secondary="1" class="preZone">
-    <div class="sec-head"><h2>棒球</h2><span id="mlbMeta">美職 MLB</span></div>
+    <div class="sec-head"><h2>棒球</h2><span id="mlbMeta" style="display:none"></span></div>
     <div id="mlbBox"></div>
   </section>
 
   <section id="manual" data-secondary="1">
     <div class="sec-head"><h2>手算一場</h2></div>
     <div class="panel">
-      <p class="sub">自動抓不到的盤口（娛樂城、中職、日職、韓職）貼上來或手填，同一套算法。</p>
+      
       <label for="pasteText">貼上盤口文字（選填）</label>
       <textarea id="pasteText" placeholder="例：湖人 vs 勇士 讓分 主 -5.5 賠率 1.91 / 1.91"></textarea>
       <div class="btnrow" style="margin:10px 0 14px">
@@ -242,8 +240,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
   <section id="records">
     <div class="sec-head"><h2>我的紀錄</h2></div>
     <div class="panel" id="ledger">
-      <p class="sub" id="ledgerSub">在精選卡按「加入紀錄」就會記在這裡，完賽後自動抓比分結算輸贏損益，不用自己按。
-        紀錄存在這支手機／瀏覽器，關掉再開還在。</p>
+      <p class="sub" id="ledgerSub" style="display:none"></p>
       <div id="ledgerBox"></div>
       <div class="btnrow">
         <button type="button" id="exportBtn">匯出備份</button>
@@ -256,7 +253,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
   </section>
 
   <details class="help">
-    <summary>怎麼算的？門檻是什麼？（全攤開）</summary>
+    <summary>門檻說明</summary>
     <div class="help-body">
       <ul>
         <li><b>硬規則</b>：勝率未滿 50% 的邊一律不報，不管賠率多高——冷門高賠率的「正期望值」最容易是模型灌水。
@@ -295,7 +292,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
       </ul>
     </div>
   </details>
-  <p class="foot">資料來源：ESPN 公開賽事資料，時間皆為台灣時間。下注前核對你那邊的賠率；資料超過 12 小時精選自動不報。這是分析工具，不保證獲利。</p>
+  <p class="foot">ESPN 公開資料・不保證獲利</p>
 </main>
 <nav class="tabbar" aria-label="主要分區"><div class="tabbar-in">
   <a href="#picks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>精選</a>
@@ -1926,22 +1923,17 @@ function gateFailReason(side){
   return reportable(side) ? "達標" : "未達標，不下";
 }
 function pickCard(side, rank, isWatch){
-  if(!wpShowable(side)) return ""; /* 低賠率/低勝率/微小EV全路徑不報 */
+  if(!wpShowable(side)) return "";
   var g = side.game;
   var when = g.state === "in"
     ? esc(g.homeZh) + " " + esc(g.homeScore) + " : " + esc(g.awayScore) + " " + esc(g.awayZh)
-    : esc(g.awayZh) + " 對 " + esc(g.homeZh) + "（主）・" + fmtDay(g.date);
+    : esc(g.awayZh) + " 對 " + esc(g.homeZh) + "・" + fmtDay(g.date);
   return '<article class="pick' + (isWatch ? " watch" : "") + '">' +
     '<div class="pick-main"><div class="pick-info">' +
       '<div class="pick-name">' + (isWatch ? "觀察・" : "推薦・") + esc(side.market) + "・" + esc(side.label) + '</div>' +
-      '<div class="pick-sub">' + esc(g.league) + "・" + when +
-      ((g.awayZh !== g.away || g.homeZh !== g.home)
-        ? '<br><span class="en">' + esc(g.away) + " vs " + esc(g.home) + "</span>" : "") + "</div>" +
-      '<div class="pick-nums"><span>賠率 <b class="mono">' + hkOdds(side.odds) + '</b>（' + side.odds.toFixed(2) + '）</span>' +
-      (side.oddsEst && side.minOdds ? '<span>最低可下 <b class="mono goldtx">' + hkOdds(side.minOdds) + '</b></span>' : "") +
-      (isWatch ? '<span>' + esc(gateFailReason(side)) + '</span>' : "") +
-      '</div></div>' +
-      '<div class="pick-rate"><b class="mono">' + pct(side.p, 1) + '</b><span>勝率</span></div></div>' +
+      '<div class="pick-sub">' + when + '</div></div>' +
+      '<div class="pick-rate"><b class="mono">' + pct(side.p, 0) + '</b><span>勝率・賠率 ' + hkOdds(side.odds) +
+      (side.oddsEst && side.minOdds ? '・最低 ' + hkOdds(side.minOdds) : "") + '</span></div></div>' +
     '<div class="pick-actions">' + addBtnHtml(side, isWatch) + '</div></article>';
 }
 /* 賠率格子一排：獨贏／讓分／大小分三欄，推薦邊綠色高亮，勝率未滿 50% 變灰 */
@@ -2106,7 +2098,7 @@ function marketFolds(g, sides, best, started){
     var topMs = ms.filter(wpShowable)
       .sort(function(a,b){ return b.p - a.p; })[0];
     var shownMs = ms.filter(oddsShowable);
-    var meta = ms.length ? '<span class="foldmeta">' + shownMs.length + ' 邊</span>' +
+    var meta = ms.length ? '' +
       (topMs ? '<span class="foldbest">最高勝率 ' + pct(topMs.p, 0) + '</span>' : "")
       : '<span class="foldmeta">中場後更新</span>';
     if(!shownMs.length) body = '<div class="side"><div class="nm" style="color:#888">' +
@@ -2121,31 +2113,24 @@ function marketFolds(g, sides, best, started){
 function analysisSummary(g, sides, best){
   var ref = (best && wpShowable(best) ? best : null) || sides.filter(wpShowable)
     .sort(function(a, b){ return b.score - a.score; })[0];
-  if(!ref) return '<div class="analysis"><b>分析</b>：本場無勝率≥58%、賠率 1.50–2.60、期望值≥+1% 的邊，不報，PASS。</div>';
-  var checks = (ref.checks || []).map(function(c){
-    return (c.ok ? "✓" : "未查證・") + esc(c.label); }).join("　");
-  var inj = function(list, zh){
-    return list && list.length
-      ? zh + "：" + list.slice(0, 6).map(function(i){
-          return esc(i.name) + "（" + esc(injZh(i.status)) + "）"; }).join("、")
-      : zh + "：無傷兵紀錄" + (g.injuryChecked ? "" : "（未查證）");
-  };
-  var lines = [];
-  lines.push("<b>勝率最高邊</b>：" + esc(ref.market) + "・" + esc(ref.label) +
-    "・勝率 " + pct(ref.p, 1) + "・保守 " + pct(ref.pLow, 0) +
-    "・賠率 " + hkOdds(ref.odds) + (reportable(ref) ? "・<b>達標推薦</b>" : "・" + esc(gateFailReason(ref))));
-  if(ref.reasons && ref.reasons.length) lines.push("<b>依據</b>：" + esc(ref.reasons.join("；")));
-  lines.push("<b>傷兵/隊員</b>：" + inj(g.injuries && g.injuries.home, g.homeZh) +
-    "；" + inj(g.injuries && g.injuries.away, g.awayZh));
-  if(g.leadersText) lines.push("<b>隊員領袖</b>：" + esc(g.leadersText));
-  else lines.push("<b>隊員領袖</b>：未查證");
-  if(g.formHome && g.formAway)
-    lines.push("<b>近五場</b>：" + esc(g.homeZh) + " " + esc(g.formHome.res) +
-      "（場均 " + g.formHome.gf.toFixed(1) + "/" + g.formHome.ga.toFixed(1) + "）、" +
-      esc(g.awayZh) + " " + esc(g.formAway.res) +
-      "（場均 " + g.formAway.gf.toFixed(1) + "/" + g.formAway.ga.toFixed(1) + "）");
-  lines.push("<b>查齊項目</b>（完整度 " + Math.round((ref.completeness || 0) * 100) + "%）：" + checks);
-  return '<div class="analysis">' + lines.join("<br>") + '</div>';
+  if(!ref) return '<div class="analysis">本場不報・PASS</div>';
+  var injN = ((g.injuries && g.injuries.home) || []).length + ((g.injuries && g.injuries.away) || []).length;
+  var head = (reportable(ref) ? "<b>達標推薦</b>・" + esc(ref.label) + "・勝率 " + pct(ref.p,0)
+    : "未達標不下") + "・傷兵 " + (g.injuryChecked ? injN + " 人" : "未查證") +
+    "・完整度 " + Math.round((ref.completeness||0)*100) + "%";
+  var checks = (ref.checks || []).map(function(c){ return (c.ok ? "✓" : "未查證・") + esc(c.label); }).join("　");
+  var inj = function(list, zh){ return list && list.length
+    ? zh + "：" + list.slice(0,6).map(function(i){ return esc(i.name) + "（" + esc(injZh(i.status)) + "）"; }).join("、")
+    : zh + "：無傷兵" + (g.injuryChecked ? "" : "（未查證）"); };
+  var detail = esc(ref.market) + "・" + esc(ref.label) + "・勝率 " + pct(ref.p,1) + "・保守 " + pct(ref.pLow,0) +
+    "・賠率 " + hkOdds(ref.odds) + (reportable(ref) ? "" : "・" + esc(gateFailReason(ref))) +
+    (ref.reasons && ref.reasons.length ? "<br>依據：" + esc(ref.reasons.join("；")) : "") +
+    "<br>" + inj(g.injuries && g.injuries.home, g.homeZh) + "；" + inj(g.injuries && g.injuries.away, g.awayZh) +
+    "<br>隊員領袖：" + (g.leadersText ? esc(g.leadersText) : "未查證") +
+    (g.formHome && g.formAway ? "<br>近五場：" + esc(g.homeZh) + " " + esc(g.formHome.res) + "、" + esc(g.awayZh) + " " + esc(g.formAway.res) : "") +
+    "<br>查齊：" + checks;
+  return '<div class="analysis">' + head +
+    '<details class="why"><summary style="color:#0a6b4e;cursor:pointer">分析依據</summary>' + detail + '</details></div>';
 }
 function liveCard(g, sides, best, now){
   var derived = g.state !== "in"; /* 快照裡未開賽、但開賽時間已到 */
@@ -2296,7 +2281,7 @@ function render(data){
   if(stale){
     $("heroTitle").textContent = "資料已過期・不報";
     $("picksBox").innerHTML = '<div class="banner show err">資料更新於 ' +
-      fmtTime(data.fetchedAt) + "，已超過 12 小時，精選清空。請等新版，或用手算核對賠率。</div>";
+      fmtTime(data.fetchedAt) + "，已過期不報。</div>";
   } else if(PICKS.length){
     $("heroTitle").textContent = "精選達標 " + PICKS.length + " 邊";
     $("picksBox").innerHTML = '<div class="picks">' +
@@ -2308,11 +2293,11 @@ function render(data){
         : "");
   } else if(!preGames.length && !liveGames.length){
     $("heroTitle").textContent = "精選達標載入中…";
-    $("picksBox").innerHTML = '<div class="banner show">正在抓籃球／足球／棒球盤口，抓到立刻顯示達標邊。</div>';
-    $("livePicksBox").innerHTML = '<div class="banner show">滾球載入中，抓到進行中比賽立刻分析。</div>';
+    $("picksBox").innerHTML = '<div class="banner show">載入中…</div>';
+    $("livePicksBox").innerHTML = '<div class="banner show">載入中…</div>';
   } else {
-    $("heroTitle").textContent = "精選達標 0 邊・今天不下";
-    $("picksBox").innerHTML = '<div class="banner show">沒有達標的邊，今天不下。下面是最接近的。</div>' +
+    $("heroTitle").textContent = "精選達標 0 邊";
+    $("picksBox").innerHTML = '<div class="banner show">沒有達標邊，不下。</div>' +
       (watchPick.length
         ? '<div class="sec-head"><h2>觀察・未達標不下</h2></div>' +
           '<div class="picks">' + watchPick.map(function(s){ return pickCard(s, 0, true); }).join("") + '</div>'
@@ -2334,7 +2319,7 @@ function render(data){
       '<div class="picks">' + LIVE_PICKS.map(function(s, i){
         return pickCard(s, i + 1, false); }).join("") + '</div>' + liveWatchHtml;
   } else if(liveGames.length){
-    $("livePicksBox").innerHTML = '<div class="banner show">滾球沒有達標邊，不下' +
+    $("livePicksBox").innerHTML = '<div class="banner show">滾球沒有達標邊' +
       (liveStale && liveGames.some(function(g){ return g.state === "in"; })
         ? "（快照超過 30 分鐘，比分已舊）" : "") + '。</div>' + liveWatchHtml;
   } else {
@@ -2375,7 +2360,7 @@ function render(data){
     if(!pool.length){
       var why = stale ? "資料已過期，不報。"
         : sp === "mlb"
-        ? (games.length ? "美職休賽季，下一批 " + fmtTime(games[0].date) + "，賠率未開。"
+        ? (games.length ? "休賽季，下一批 " + fmtTime(games[0].date) + "，賠率未開。"
           : "目前查不到棒球賽事。")
         : "沒有達標邊，今天不報。";
       return '<div class="sb"><h3>' + sportZh(sp) + '</h3><div class="big">暫無推薦</div><p>' + why + '</p></div>';
@@ -2413,8 +2398,8 @@ function render(data){
   var mlbFar = mlbFirst && (new Date(mlbFirst.date) - data.fetchedAt > 14 * 24 * 3600e3);
   $("mlbMeta").textContent = mlbFar ? "休賽季" : mlbPre.length + " 場";
   $("mlbBox").innerHTML =
-    (mlbFar ? '<div class="banner show">美職休賽季，下一批 ' + fmtTime(mlbFirst.date) +
-      '，賠率未開。中職／日職／韓職請用手算。</div>' : "") +
+    (mlbFar ? '<div class="banner show">休賽季，下一批 ' + fmtTime(mlbFirst.date) +
+      '，賠率未開。</div>' : "") +
     (function(){
       var bl = LEAGUE_DEFS.filter(function(d){ return d[2] === "mlb"; })
         .map(function(d){ return d[1]; })
