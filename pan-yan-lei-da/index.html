@@ -887,16 +887,47 @@ function parseClockMin(clock){ /* "5:32" -> 5.53 分鐘 */
 }
 /* 滾球分析：比分＋剩餘時間推估，與滾球市場去水混合，偏離封頂；
    門檻與未開賽相同：勝率≥58%、保守≥53%、EV≥+2%、完整度≥80%、深盤不推、同場一邊 */
+function oddsUsable(o, g){
+  if(!o) return false;
+  var ok = function(v){ return isFinite(v) && v > 1; };
+  return g.sport === "soccer"
+    ? ok(o.mlH) && ok(o.mlD) && ok(o.mlA)
+    : ok(o.mlH) && ok(o.mlA);
+}
+function mergeOdds(){
+  var out = {};
+  for(var i = 0; i < arguments.length; i++){
+    var src = arguments[i]; if(!src) continue;
+    Object.keys(src).forEach(function(k){
+      if(out[k] == null && src[k] != null) out[k] = src[k];
+    });
+  }
+  return out;
+}
+function liveEstOdds(g){
+  /* 賽前盤優先，缺的欄位用滾球殘缺 odds 補，最後才用戰績先驗 fallback；
+     任一獨贏為 null/異常都補齊，保證推估路徑一定產邊。 */
+  var o = mergeOdds(g.preOdds, g.odds);
+  ["mlH", "mlD", "mlA", "spH", "spA", "totOver", "totUnder"].forEach(function(k){
+    if(!(isFinite(o[k]) && o[k] > 1)) o[k] = null;
+  });
+  o = ensureMl(o, g);
+  if(!oddsUsable(o, g)) o = mergeOdds(o, liveFallbackOdds(g));
+  o = ensureMl(o, g);
+  return oddsUsable(o, g) ? o : liveFallbackOdds(g);
+}
 function analyzeLive(g){
   var sides = [], notes = [];
   if(g.state !== "in") return { sides: sides, notes: notes };
   /* 2026-12-18 ASD「滾球都沒有」：ESPN 進行中場次 scoreboard 賠率為 null，
      舊版直接跳過整場、滾球邊=0。改走 analyzeLiveEst：賽前盤(summary
-     pickcenter)+即時比分+剩餘時間推估，標推估盤口+最低可下賠率。 */
-  if(!g.odds) return analyzeLiveEst(g);
+     pickcenter)+即時比分+剩餘時間推估，標推估盤口+最低可下賠率。
+     22:17 再發現 odds 物件存在但客隊獨贏 null 時同樣回 0 邊：
+     判斷改看獨贏是否齊全，不齊一律走推估。 */
+  if(!oddsUsable(g.odds, g)) return analyzeLiveEst(g);
   var o = g.odds, H = g.homeZh, A = g.awayZh;
   var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
-  if(!isFinite(hs) || !isFinite(as)) return { sides: sides, notes: notes };
+  if(!isFinite(hs) || !isFinite(as)) return analyzeLiveEst(g);
   var warn = "滾球賠率變動快，下注前核對即時賠率";
   var diff = hs - as;
   var scoreTxt = "比分 " + A + " " + as + " : " + hs + " " + H +
@@ -1124,11 +1155,12 @@ function ensureMl(o, g){
 }
 function analyzeLiveEst(g){
   var sides = [], notes = [];
-  var o = ensureMl(g.preOdds || liveFallbackOdds(g), g);
+  var o = liveEstOdds(g);
   var hasPre = !!g.preOdds;
   var H = g.homeZh, A = g.awayZh;
   var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
-  if(!isFinite(hs) || !isFinite(as)) return { sides: sides, notes: notes };
+  if(!isFinite(hs)) hs = 0;
+  if(!isFinite(as)) as = 0;
   var warn = "滾球推估盤，娛樂城實際賠率達最低可下才下，賠率變動快";
   var diff = hs - as;
   var scoreTxt = "比分 " + A + " " + as + " : " + hs + " " + H +
@@ -1295,7 +1327,9 @@ function analyzeLiveEst(g){
 function analyzeSegments(g){
   var sides = [];
   var live = g.state === "in";
-  var o = ensureMl(g.odds || (live ? (g.preOdds || liveFallbackOdds(g)) : null), g);
+  var o = ensureMl(live
+    ? (oddsUsable(g.odds, g) ? mergeOdds(g.odds) : liveEstOdds(g))
+    : (g.odds ? mergeOdds(g.odds) : null), g);
   if(!o) return sides;
   var H = g.homeZh, A = g.awayZh;
   if(g.state !== "pre" && !live) return sides;
@@ -1773,12 +1807,12 @@ function parsePickcenter(pc){
     totLine: isFinite(parseFloat(pc.overUnder)) ? parseFloat(pc.overUnder) : null,
     totOver: amDec(pc.overOdds), totUnder: amDec(pc.underOdds),
     provider: (pc.provider && pc.provider.name) || "ESPN" };
-  if(!out.mlH && !out.mlA) return null;
+  if(!out.mlH && !out.mlA && !out.spH && !out.totOver) return null;
   return out;
 }
 function fetchLivePreOdds(){
   var live = LIVE_DATA.nba.concat(LIVE_DATA.soccer, LIVE_DATA.mlb)
-    .filter(function(g){ return g.state === "in" && !g.odds; })
+    .filter(function(g){ return g.state === "in" && !oddsUsable(g.odds, g); })
     .sort(function(a, b){ return (majorLeague(b) ? 1 : 0) - (majorLeague(a) ? 1 : 0); })
     .slice(0, 40);
   live.forEach(function(g){ if(PREODDS_CACHE[g.id]) g.preOdds = PREODDS_CACHE[g.id]; });
@@ -1938,8 +1972,9 @@ function pickCard(side, rank, isWatch){
 }
 /* 賠率格子一排：獨贏／讓分／大小分三欄，推薦邊綠色高亮，勝率未滿 50% 變灰 */
 function oddsRow(g, sides, best, pregameOnly){
-  var o = g.odds || g.preOdds;
-  var preTag = (!g.odds && g.preOdds) ? "（賽前盤）" : "";
+  var o = oddsUsable(g.odds, g) ? g.odds : mergeOdds(g.preOdds, g.odds);
+  if(!o.mlH && !o.spH && !o.totOver) o = null;
+  var preTag = (!oddsUsable(g.odds, g) && g.preOdds) ? "（賽前盤）" : "";
   if(!o) return '<div class="oddsrow"><div class="mktcol"><div class="mktlab">全場獨贏</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">讓分</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">大小分</div>' +
