@@ -1214,9 +1214,18 @@ function liveFallbackOdds(g){
     spLine: -Math.round(sd0 * phiInv(clamp(dvH, 0.02, 0.98)) * 2) / 2 || -0.5,
     spH: 1.91, spA: 1.91, totLine: tot, totOver: 1.91, totUnder: 1.91, fallback: true };
 }
+function ensureMl(o, g){
+  /* 大熱門獨贏未開（大學籃球讓分 -34.5 這種）時，用讓分推導去水先驗 */
+  if(o && g.sport !== "soccer" && (!o.mlH || !o.mlA) && o.spLine != null){
+    var sd0 = g.sport === "nba" ? 12 : 3.1;
+    var dvH = clamp(phi(-o.spLine / sd0), 0.01, 0.99);
+    o.mlH = 1 / (dvH * 1.035); o.mlA = 1 / ((1 - dvH) * 1.035); o.mlDerived = true;
+  }
+  return o;
+}
 function analyzeLiveEst(g){
   var sides = [], notes = [];
-  var o = g.preOdds || liveFallbackOdds(g);
+  var o = ensureMl(g.preOdds || liveFallbackOdds(g), g);
   var hasPre = !!g.preOdds;
   var H = g.homeZh, A = g.awayZh;
   var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
@@ -1229,19 +1238,24 @@ function analyzeLiveEst(g){
   if(g.sport === "nba" && o.mlH && o.mlA){
     var dv = devig([o.mlH, o.mlA]);
     var period = g.period || null, clockMin = parseClockMin(g.clock || g.displayClock);
+    var isCollege = /college/.test(g.leaguePath || "");
+    var totalMin = isCollege ? 40 : 48;
     var remMin = (period && clockMin != null)
-      ? Math.max(0, (4 - Math.min(period, 4)) * 12 + clockMin) : null;
+      ? Math.max(0, isCollege
+          ? (period === 1 ? 20 + clockMin : clockMin)
+          : (4 - Math.min(period, 4)) * 12 + clockMin) : null;
+    if(/halftime/i.test(g.statusDetail || "")) remMin = totalMin / 2;
     var checks = [
       { label: "即時比分", ok: true }, { label: "比賽時間", ok: remMin != null },
       { label: "賽前盤口", ok: hasPre }, { label: "市場去水", ok: hasPre },
       { label: "滾球賠率未查證", ok: false }];
-    var rem = remMin == null ? 24 : Math.max(remMin, 0.5);
+    var rem = remMin == null ? totalMin / 2 : Math.max(remMin, 0.5);
     var mu = 12 * phiInv(clamp(dv[0], 0.02, 0.98));
-    var expMargin = diff + mu * rem / 48;
-    var sd = Math.max(12 * Math.sqrt(rem / 48), 1);
+    var expMargin = diff + mu * rem / totalMin;
+    var sd = Math.max(12 * Math.sqrt(rem / totalMin), 1);
     var pMktH = phi(expMargin / sd);
     var sm = segModelH(g, dv[0]);
-    var adj = clamp(0.5 * (sm.modelH - dv[0]), -0.03, 0.03) * Math.sqrt(rem / 48);
+    var adj = clamp(0.5 * (sm.modelH - dv[0]), -0.03, 0.03) * Math.sqrt(rem / totalMin);
     var opts = Object.assign({}, base, { unc: 0.042, checks: checks,
       noSignal: remMin == null || remMin <= 0.5 });
     var r = [scoreTxt, "賽前市場去水 " + H + " " + pct(dv[0], 0) +
@@ -1252,12 +1266,12 @@ function analyzeLiveEst(g){
     var pCov = phi((expMargin + lineH) / sd);
     segPair(sides, g, "讓分", H + " " + fmtLine(lineH), A + " " + fmtLine(-lineH),
       pCov, pCov + adj, r, warn, opts, lineH);
-    var elapsed = Math.max(48 - rem, 1), paceTot = (hs + as) / elapsed * 48;
+    var elapsed = Math.max(totalMin - rem, 1), paceTot = (hs + as) / elapsed * totalMin;
     var totBase = o.totLine || paceTot;
-    var expTotMkt = (hs + as) + totBase * rem / 48;
-    var expTotRaw = (hs + as) + clamp(paceTot, totBase * 0.8, totBase * 1.25) * rem / 48;
+    var expTotMkt = (hs + as) + totBase * rem / totalMin;
+    var expTotRaw = (hs + as) + clamp(paceTot, totBase * 0.8, totBase * 1.25) * rem / totalMin;
     var totLine = Math.round(expTotMkt * 2) / 2;
-    var sdT = Math.max(17 * Math.sqrt(rem / 48), 1.5);
+    var sdT = Math.max(17 * Math.sqrt(rem / totalMin), 1.5);
     segPair(sides, g, "大小分",
       "大 " + totLine + "（" + A + "對" + H + "）", "小 " + totLine + "（" + A + "對" + H + "）",
       phi((expTotMkt - totLine) / sdT), phi(((expTotMkt + expTotRaw) / 2 - totLine) / sdT),
@@ -1382,7 +1396,7 @@ function analyzeLiveEst(g){
 function analyzeSegments(g){
   var sides = [];
   var live = g.state === "in";
-  var o = g.odds || (live ? (g.preOdds || liveFallbackOdds(g)) : null);
+  var o = ensureMl(g.odds || (live ? (g.preOdds || liveFallbackOdds(g)) : null), g);
   if(!o) return sides;
   var H = g.homeZh, A = g.awayZh;
   if(g.state !== "pre" && !live) return sides;
@@ -1391,6 +1405,7 @@ function analyzeSegments(g){
   var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
 
   if(g.sport === "nba" && o.mlH && o.mlA){
+    if(live && /college/.test(g.leaguePath || "")) return sides; /* 大學兩節制無第一節/半場盤，全場滾球照算 */
     var dv = devig([o.mlH, o.mlA]);
     var sm = segModelH(g, dv[0]);
     var period = g.period || null, clockMin = parseClockMin(g.clock || g.displayClock);
