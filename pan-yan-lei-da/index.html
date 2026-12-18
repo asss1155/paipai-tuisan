@@ -176,9 +176,14 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
 </div></header>
 <main class="wrap">
 <section id="liveZone">
-    <div id="liveBox"></div>
     <div class="sec-head"><h2>精選達標</h2><span id="liveMeta"></span></div>
     <div id="livePicksBox"></div>
+    <div id="liveBox"></div>
+  </section>
+  <section id="picks" class="preZone">
+    <div class="sec-head"><h2 id="heroTitle">精選達標</h2></div>
+    <div id="picksBox"></div>
+    <div class="sportbest" id="sportBestBox" style="display:none"></div>
   </section>
 
   <section id="basketball" data-secondary="1" class="preZone">
@@ -196,12 +201,6 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
   <section id="baseball" data-secondary="1" class="preZone">
     <div class="sec-head"><h2>棒球</h2><span id="mlbMeta">美職 MLB</span></div>
     <div id="mlbBox"></div>
-  </section>
-
-  <section id="picks" class="preZone">
-    <div class="sec-head"><h2 id="heroTitle">精選達標</h2></div>
-    <div id="picksBox"></div>
-    <div class="sportbest" id="sportBestBox" style="display:none"></div>
   </section>
 
   <section id="manual" data-secondary="1">
@@ -1909,7 +1908,7 @@ function gateFailReason(side){
   if(side.p < 0.50) return "勝率未滿 50%，不報";
   if(side.pLow < 0.53) return "保守勝率 " + pct(side.pLow) + " 未達精選 53%，不下";
   if(side.p < 0.58) return "勝率 " + pct(side.p) + " 未達精選 58%，不下";
-  if(side.ev < 0.01) return "期望值僅 " + signedPct(side.ev, 2) + "，微小優勢不報";
+  if(side.ev < 0.01) return "期望值未達 +1%，微小優勢不報";
   if(side.ev < 0.02) return "期望值 " + signedPct(side.ev, 2) + " 未達 +2% 門檻，不下";
   if((side.completeness||0) < 0.80) return "資料未查齊（完整度 " + Math.round((side.completeness||0)*100) + "%），不下";
   if(!majorLeague(side.game)) return "非主流聯賽、資料不足，不推";
@@ -1918,6 +1917,7 @@ function gateFailReason(side){
   return reportable(side) ? "達標" : "未達標，不下";
 }
 function pickCard(side, rank, isWatch){
+  if(side.ev < 0.01) return ""; /* EV<+1%微小邊全路徑不報 */
   var g = side.game;
   var when = g.state === "in"
     ? esc(g.homeZh) + " " + esc(g.homeScore) + " : " + esc(g.awayScore) + " " + esc(g.awayZh)
@@ -1955,7 +1955,7 @@ function oddsRow(g, sides, best, pregameOnly){
     return '<div class="ocell' + (isRec ? " rec" : "") + (dim ? " dim" : "") + '">' +
       '<span class="who">' + esc(who) + '</span>' +
       '<span class="od mono">' + hkOdds(odds) + '</span>' +
-      (side ? '<span class="wp">' + (isRec ? "推薦・" : "") +
+      (side && side.ev >= 0.01 ? '<span class="wp">' + (isRec ? "推薦・" : "") +
         (pregameOnly ? "賽前勝率 " : "勝率 ") + pct(side.p, 0) +
         (dim ? "・不報" : "") + '</span>' : "") + '</div>';
   };
@@ -2030,8 +2030,10 @@ function segStrip(g, sides, best, started){
   var chips = defs.map(function(d){
     var ms = sides.filter(function(x){ return d[1].indexOf(x.market) >= 0; });
     if(!ms.length) return '<span class="chip">' + d[0] + ' 中場後</span>';
-    var top = ms.slice().sort(function(a,b){ return b.p - a.p; })[0];
+    var top = ms.filter(function(x){ return x.ev >= 0.01; })
+      .sort(function(a,b){ return b.p - a.p; })[0];
     var isRec = !started && best && ms.indexOf(best) >= 0;
+    if(!top) return '<span class="chip">' + d[0] + ' 無達標邊</span>';
     return '<span class="chip' + (isRec ? " rec" : "") + '">' + d[0] +
       ' 最高勝率 <b>' + pct(top.p, 0) + '</b>' + (isRec ? "・推薦" : "") + '</span>';
   }).join("");
@@ -2089,7 +2091,8 @@ function marketFolds(g, sides, best, started){
         '<div class="nm">' + esc(sd.label) + '</div>' +
         '<div class="mkt-odds mono">' + hkOdds(sd.odds) +
         (sd.oddsEst && sd.minOdds ? '<small>最低 ' + hkOdds(sd.minOdds) + '</small>' : "") + '</div>' +
-        '<div class="mkt-wp">' + (isRec ? "推薦・" : "") + "勝率 " + pct(sd.p, 0) + '</div></div>';
+        '<div class="mkt-wp">' + (sd.ev >= 0.01
+          ? (isRec ? "推薦・" : "") + "勝率 " + pct(sd.p, 0) : "不報") + '</div></div>';
     }).join("");
     var topMs = ms.filter(function(x){ return x.p >= 0.50 && x.ev >= 0.01; })
       .sort(function(a,b){ return b.p - a.p; })[0];
@@ -2105,9 +2108,9 @@ function marketFolds(g, sides, best, started){
 }
 
 function analysisSummary(g, sides, best){
-  var ref = best || sides.filter(function(s){ return s.p >= 0.50; })
-    .sort(function(a, b){ return b.score - a.score; })[0] || sides[0];
-  if(!ref) return '<div class="analysis"><b>分析</b>：盤口未開，未查證，不報。</div>';
+  var ref = best || sides.filter(function(s){ return s.p >= 0.50 && s.ev >= 0.01; })
+    .sort(function(a, b){ return b.score - a.score; })[0];
+  if(!ref) return '<div class="analysis"><b>分析</b>：本場無期望值≥+1% 的邊，微小優勢不報，PASS。</div>';
   var checks = (ref.checks || []).map(function(c){
     return (c.ok ? "✓" : "未查證・") + esc(c.label); }).join("　");
   var inj = function(list, zh){
@@ -2147,7 +2150,7 @@ function liveCard(g, sides, best, now){
   } else if(!g.odds && !sides.length){
     note = "<b>本場滾球不報</b>：公開來源沒有這場的滾球賠率，賽前盤也查不到，不硬給。";
   } else if(!g.odds && !best){
-    var topEst = sides.filter(function(x){ return x.p >= 0.50; })
+    var topEst = sides.filter(function(x){ return x.p >= 0.50 && x.ev >= 0.01; })
       .sort(function(a, b){ return b.score - a.score; })[0];
     note = "<b>滾球推估盤</b>（ESPN 無滾球賠率，賽前盤＋比分推估）：本場未達標不下" +
       (topEst ? "，最接近「" + esc(topEst.label) + "」勝率 " + pct(topEst.p) +
@@ -2161,14 +2164,14 @@ function liveCard(g, sides, best, now){
       (best.stake > 0 ? "・建議注碼 本金 " + pct(best.stake, 1) : "") +
       "<br>依據：" + esc(best.reasons.join("；"));
   } else {
-    var top = sides.filter(function(x){ return x.p >= 0.50; })
+    var top = sides.filter(function(x){ return x.p >= 0.50 && x.ev >= 0.01; })
       .sort(function(a, b){ return b.score - a.score; })[0];
     note = "<b>本場滾球不報</b>：" + (top
       ? "最接近的是「" + esc(top.label) + "」勝率 " + pct(top.p) + "，但" + gateFailReason(top) + "。"
       : "每一邊勝率都未滿 50%，或期望值未達門檻。") +
       "";
   }
-  var segTop = sides.filter(function(x){ return x.seg && x.p >= 0.50; })
+  var segTop = sides.filter(function(x){ return x.seg && x.p >= 0.50 && x.ev >= 0.01; })
     .sort(function(a,b){ return b.p - a.p; }).slice(0, 3);
   if(segTop.length) note += "<br><b>分段市場</b>：" + segTop.map(function(x){
     return esc(x.label) + " 勝率 " + pct(x.p, 0) + "・推估賠率 " + x.odds.toFixed(2) +
@@ -2202,7 +2205,7 @@ function gameCard(g, open){
     : '<div class="b" style="color:var(--muted)">賠率未開</div><div class="p">開盤後再分析</div>';
   var markets = marketFolds(g, res.sides, best, started);
   var notes = res.notes.map(function(n){ return "<div>" + n + "</div>"; }).join("");
-  var ref = best || res.sides.filter(function(s){ return s.p >= 0.50; })
+  var ref = best || res.sides.filter(function(s){ return s.p >= 0.50 && s.ev >= 0.01; })
     .sort(function(a, b){ return b.score - a.score; })[0];
   if(ref && ref.reasons.length)
     notes += "<div><b>分析依據</b>　" + esc(ref.reasons.join("；")) + "</div>";
@@ -2272,7 +2275,7 @@ function render(data){
   var seenGame = {};
   PICKS.forEach(function(s){ seenGame[gameKeyOf(s)] = 1; });
   /* 觀察區：勝率夠高但未達標的邊，明說卡在哪一關，不下、不加紀錄 */
-  var watchPick = stale ? [] : dedupeOnePerGame(preSides.filter(watchWorthy), 3, PICKS.map(gameKeyOf));
+  var watchPick = stale ? [] : dedupeOnePerGame(preSides.filter(watchWorthy), 6, PICKS.map(gameKeyOf));
   var withOdds = allGames.filter(function(g){
     return g.odds && g.state === "pre" && new Date(g.date) > now; }).length;
   var funnel = "未開賽掃描 " + preGames.length + " 場・有盤口 " + withOdds + " 場・逐邊分析 " +
