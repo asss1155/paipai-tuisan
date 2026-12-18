@@ -269,6 +269,53 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
 .tabbar{background:rgba(8,17,14,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 .tabbar a{padding:7px 0 8px;font-size:12px;min-height:50px;white-space:nowrap}.tabbar a svg{width:19px;height:19px}.tabbar #recBadge{display:inline;font-size:11px}
 .search input{background:rgba(255,255,255,.07)}
+
+/* 2026-12-18 娛樂城格子版面（ASD 圖2-3）：聯盟列＋比賽列＋右邊讓分/大小格子 */
+.sportrow{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0 2px}
+.sportrow button{min-height:52px;border-radius:13px;font-size:15px;font-weight:900;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px}
+.sportrow button svg{width:20px;height:20px}
+.league-bar{display:flex;align-items:center;gap:9px;margin:14px 0 0;padding:10px 13px;
+  border-radius:13px 13px 0 0;background:linear-gradient(90deg,rgba(47,208,140,.28),rgba(47,208,140,.10));
+  border:1px solid rgba(47,208,140,.45);border-bottom:none;font-weight:900;font-size:16.5px}
+.league-bar .cnt{margin-left:auto;color:var(--muted);font-size:13px;font-weight:800}
+.board-head,.board-row{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:stretch}
+.board-head{padding:7px 11px;font-size:12.5px;font-weight:900;color:var(--gold);
+  border:1px solid var(--line);background:rgba(0,0,0,.30)}
+.board-head span:not(:first-child){text-align:center}
+details.game.board{border-radius:0;margin:0;border-top:none;background:rgba(255,255,255,.028)}
+details.game.board:last-of-type{border-radius:0 0 13px 13px;margin-bottom:12px}
+details.game.board>summary{padding:9px 11px}
+.board-teams{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.board-teams .bt{display:flex;align-items:baseline;gap:7px;font-weight:900;font-size:15.5px;line-height:1.35}
+.board-teams .bt .nm{overflow-wrap:anywhere}
+.board-teams .bt .sc{margin-left:auto;color:var(--gold);font-size:16px;flex:0 0 auto}
+.board-teams .bt .home-tag{color:var(--muted);font-size:12px;font-weight:800;flex:0 0 auto}
+.board-teams .en{color:var(--muted);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
+.board-teams .st{color:var(--red);font-size:12.5px;font-weight:900}
+.board-teams .st.pre{color:var(--muted)}
+.board-col{display:grid;grid-template-rows:1fr 1fr;gap:6px;min-width:0}
+.bcell{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);
+  padding:5px 4px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:0;min-height:44px}
+.bcell .ln{font-size:13px;font-weight:800;line-height:1.25}
+.bcell .od{font-size:16.5px;font-weight:900;line-height:1.25;color:var(--green)}
+.bcell .wp{font-size:11px;color:#cfdfd5;font-weight:800;line-height:1.3}
+.bcell.rec{border-color:var(--green);background:var(--green-soft);box-shadow:inset 0 0 0 1px var(--green)}
+.bcell.rec .wp{color:var(--green)}
+.bcell.dim .od{color:var(--ink)}
+.bcell.none{color:var(--muted);font-size:12.5px;font-weight:800}
+.rec-strip{margin-top:7px;font-size:13.5px;font-weight:900;color:var(--green);line-height:1.5}
+.rec-strip.watch{color:var(--gold)}
+.score-wrap{overflow-x:auto;margin:4px 0 10px;border:1px solid var(--line);border-radius:12px}
+table.score{width:100%;border-collapse:collapse;font-size:13.5px;min-width:340px}
+table.score th,table.score td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line)}
+table.score th{color:var(--gold);font-weight:900;background:rgba(0,0,0,.28)}
+table.score td.tm{text-align:left;font-weight:900;overflow-wrap:anywhere}
+table.score td.tot{color:var(--gold);font-weight:900;font-size:15px}
+details.why.mktfold{border:1px solid var(--line);border-radius:12px;padding:0 11px;margin-top:9px;background:rgba(0,0,0,.18)}
+details.why.mktfold>summary{font-size:15px;color:var(--ink);font-weight:900}
+.pick-sub .en{color:var(--muted);font-size:12px}
+@media(max-width:420px){.board-teams .bt{font-size:14px}.bcell .od{font-size:15px}.bcell .ln{font-size:12px}}
 </style>
 </head>
 <body>
@@ -287,12 +334,18 @@ body{background:radial-gradient(900px 500px at 50% -120px,rgba(47,208,140,.16),t
     <button type="button" id="tabPre" role="tab" aria-selected="true">未開賽<span class="cnt" id="preCount">0 場</span></button>
   </div>
   <p class="statusline"><span id="livePill">滾球查詢中…</span>・<span id="updatedPill">載入中</span>・<span id="countPill">達標 0 邊</span>・勝率未滿 50% 不報</p>
-  <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊" aria-label="搜尋球隊"></div>
+  <div class="search"><input id="searchBox" type="search" placeholder="搜尋球隊（中文或英文原名）" aria-label="搜尋球隊"></div>
+  <div class="sportrow" aria-label="運動分區">
+    <button type="button" data-sport-jump="picks">🔥<span>精選</span></button>
+    <button type="button" data-sport-jump="soccer">⚽<span>足球</span></button>
+    <button type="button" data-sport-jump="basketball">🏀<span>籃球</span></button>
+    <button type="button" data-sport-jump="baseball">⚾<span>棒球</span></button>
+  </div>
 
   <section id="liveZone">
     <div class="sec-head"><h2>精選達標</h2><span id="liveMeta"></span></div>
     <div id="livePicksBox"></div>
-    <details class="help"><summary>其他滾球比賽</summary><div id="liveBox"></div></details>
+    <div class="sec-head"><h2>滾球比賽</h2><span>點場次看節比分與全部市場</span></div><div id="liveBox"></div>
   </section>
 
   <section id="picks" class="preZone">
@@ -479,24 +532,24 @@ function fmtFull(iso){ return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia
 
 /* ============ 隊名中文化 ============ */
 var TEAM_ZH = {
-  /* NBA */
-  "Atlanta Hawks":"老鷹","Boston Celtics":"塞爾提克","Brooklyn Nets":"籃網","Charlotte Hornets":"黃蜂",
-  "Chicago Bulls":"公牛","Cleveland Cavaliers":"騎士","Dallas Mavericks":"獨行俠","Denver Nuggets":"金塊",
-  "Detroit Pistons":"活塞","Golden State Warriors":"勇士","Houston Rockets":"火箭","Indiana Pacers":"溜馬",
-  "LA Clippers":"快艇","Los Angeles Clippers":"快艇","Los Angeles Lakers":"湖人","Memphis Grizzlies":"灰熊",
-  "Miami Heat":"熱火","Milwaukee Bucks":"公鹿","Minnesota Timberwolves":"灰狼","New Orleans Pelicans":"鵜鶘",
-  "New York Knicks":"尼克","Oklahoma City Thunder":"雷霆","Orlando Magic":"魔術","Philadelphia 76ers":"七六人",
-  "Phoenix Suns":"太陽","Portland Trail Blazers":"拓荒者","Sacramento Kings":"國王","San Antonio Spurs":"馬刺",
-  "Toronto Raptors":"暴龍","Utah Jazz":"爵士","Washington Wizards":"巫師",
-  /* MLB */
-  "Arizona Diamondbacks":"響尾蛇","Athletics":"運動家","Atlanta Braves":"勇士","Baltimore Orioles":"金鶯",
-  "Boston Red Sox":"紅襪","Chicago Cubs":"小熊","Chicago White Sox":"白襪","Cincinnati Reds":"紅人",
-  "Cleveland Guardians":"守護者","Colorado Rockies":"洛磯","Detroit Tigers":"老虎","Houston Astros":"太空人",
-  "Kansas City Royals":"皇家","Los Angeles Angels":"天使","Los Angeles Dodgers":"道奇","Miami Marlins":"馬林魚",
-  "Milwaukee Brewers":"釀酒人","Minnesota Twins":"雙城","New York Mets":"大都會","New York Yankees":"洋基",
-  "Philadelphia Phillies":"費城人","Pittsburgh Pirates":"海盜","San Diego Padres":"教士","San Francisco Giants":"巨人",
-  "Seattle Mariners":"水手","St. Louis Cardinals":"紅雀","Tampa Bay Rays":"光芒","Texas Rangers":"遊騎兵",
-  "Toronto Blue Jays":"藍鳥","Washington Nationals":"國民",
+  /* NBA（娛樂城寫法：城市＋隊名） */
+  "Atlanta Hawks":"亞特蘭大老鷹","Boston Celtics":"波士頓塞爾提克","Brooklyn Nets":"布魯克林籃網","Charlotte Hornets":"夏洛特黃蜂",
+  "Chicago Bulls":"芝加哥公牛","Cleveland Cavaliers":"克里夫蘭騎士","Dallas Mavericks":"達拉斯獨行俠","Denver Nuggets":"丹佛金塊",
+  "Detroit Pistons":"底特律活塞","Golden State Warriors":"金州勇士","Houston Rockets":"休士頓火箭","Indiana Pacers":"印第安納溜馬",
+  "LA Clippers":"洛杉磯快艇","Los Angeles Clippers":"洛杉磯快艇","Los Angeles Lakers":"洛杉磯湖人","Memphis Grizzlies":"曼菲斯灰熊",
+  "Miami Heat":"邁阿密熱火","Milwaukee Bucks":"密爾瓦基公鹿","Minnesota Timberwolves":"明尼蘇達灰狼","New Orleans Pelicans":"紐奧良鵜鶘",
+  "New York Knicks":"紐約尼克","Oklahoma City Thunder":"奧克拉荷馬雷霆","Orlando Magic":"奧蘭多魔術","Philadelphia 76ers":"費城76人",
+  "Phoenix Suns":"鳳凰城太陽","Portland Trail Blazers":"波特蘭拓荒者","Sacramento Kings":"沙加緬度國王","San Antonio Spurs":"聖安東尼奧馬刺",
+  "Toronto Raptors":"多倫多暴龍","Utah Jazz":"猶他爵士","Washington Wizards":"華盛頓巫師",
+  /* MLB（娛樂城寫法） */
+  "Arizona Diamondbacks":"亞利桑那響尾蛇","Athletics":"運動家","Atlanta Braves":"亞特蘭大勇士","Baltimore Orioles":"巴爾的摩金鶯",
+  "Boston Red Sox":"波士頓紅襪","Chicago Cubs":"芝加哥小熊","Chicago White Sox":"芝加哥白襪","Cincinnati Reds":"辛辛那提紅人",
+  "Cleveland Guardians":"克里夫蘭守護者","Colorado Rockies":"科羅拉多洛磯","Detroit Tigers":"底特律老虎","Houston Astros":"休士頓太空人",
+  "Kansas City Royals":"堪薩斯皇家","Los Angeles Angels":"洛杉磯天使","Los Angeles Dodgers":"洛杉磯道奇","Miami Marlins":"邁阿密馬林魚",
+  "Milwaukee Brewers":"密爾瓦基釀酒人","Minnesota Twins":"明尼蘇達雙城","New York Mets":"紐約大都會","New York Yankees":"紐約洋基",
+  "Philadelphia Phillies":"費城費城人","Pittsburgh Pirates":"匹茲堡海盜","San Diego Padres":"聖地牙哥教士","San Francisco Giants":"舊金山巨人",
+  "Seattle Mariners":"西雅圖水手","St. Louis Cardinals":"聖路易紅雀","Tampa Bay Rays":"坦帕灣光芒","Texas Rangers":"德州遊騎兵",
+  "Toronto Blue Jays":"多倫多藍鳥","Washington Nationals":"華盛頓國民",
   /* 足球 */
   "Arsenal":"兵工廠","Aston Villa":"阿斯頓維拉","AFC Bournemouth":"伯恩茅斯","Brentford":"布倫特福德",
   "Brighton & Hove Albion":"布萊頓","Burnley":"伯恩利","Chelsea":"切爾西","Coventry City":"考文垂",
@@ -532,6 +585,7 @@ var TEAM_ZH = {
 };
 
 var TEAM_ZH_EXTRA = {
+"Al Ittihad":"阿爾伊特哈德","Al Riyadh":"利雅德體育","Al Hilal":"利雅德新月","Al Ahli Saudi":"吉達國民","Al Ettifaq":"伊蒂法克","Al Taawoun":"塔亞文","Al Qadsiah":"卡迪西亞","Damac":"達馬克","Al Okhdood":"奧克杜德","Al Khaleej":"海灣","Al Raed":"賴德","Al Wehda":"麥加統一",
 "Chennaiyin":"清奈因","Inter Kashi":"卡西國際","Odisha":"奧迪沙","Sporting Club Delhi":"德里競技","Rayong":"羅勇","Ratchaburi":"叻丕",
 "Sydney":"雪梨","Perth Glory":"伯斯光榮","Wellington Phoenix":"威靈頓鳳凰","Auckland":"奧克蘭",
 "Beijing Guoan":"北京國安","Chongqing Tonglianglong":"重慶銅梁龍","Dalian Yingbo":"大連英博","Tianjin Jinmen Tiger":"天津津門虎",
@@ -606,36 +660,31 @@ var WORD_ZH = {
 "New":"新","Haven":"港","Chargers":"充電器","Saint":"聖","Mary's":"瑪麗","Gaels":"蓋爾人","Longhorns":"長角牛","Clemson":"克萊門森",
 "Washington":"華盛頓","California":"加州","Bears":"熊","UC":"加州大學","Irvine":"爾灣","Anteaters":"食蟻獸","United":"聯","FC":"","SC":"","CF":"","AFC":"","Club":"俱樂部"
 };
-function zhTranslit(word){
-  var map={a:"阿",b:"布",c:"克",d:"德",e:"埃",f:"夫",g:"格",h:"赫",i:"伊",j:"傑",k:"克",l:"爾",m:"姆",n:"恩",o:"奧",p:"普",q:"奎",r:"爾",s:"斯",t:"特",u:"烏",v:"維",w:"威",x:"克斯",y:"伊",z:"茲"};
-  var w=word.toLowerCase().replace(/[^a-z]/g,""), out="", i;
-  var dig={ch:"奇",sh:"什",th:"斯",ph:"夫",ck:"克",qu:"奎",sch:"什"};
-  for(i=0;i<w.length;i++){ var two=w.substr(i,2), three=w.substr(i,3);
-    if(dig[three]){out+=dig[three];i+=2;} else if(dig[two]){out+=dig[two];i+=1;}
-    else if(map[w[i]]) out+=map[w[i]]; }
-  return out || "未查證";
-}
+/* 隊名規則（2026-12-18 ASD「圖一查不到」）：只用譯名表；沒譯名保留英文原名，
+   絕不逐字音譯成長串亂碼——他在娛樂城要用隊名找場，英文原名才查得到。 */
 function zhTeam(name){
-  var n=String(name||"").trim();
+  var n = String(name || "").trim();
+  if(!n) return "未查證";
   if(TEAM_ZH[n]) return TEAM_ZH[n];
-  var stripped=n.replace(/\s+(FC|CF|SC|AFC|SFK)$/,"").trim();
+  var stripped = n.replace(/\s+(FC|CF|SC|AFC|SFK)$/, "").trim();
   if(TEAM_ZH[stripped]) return TEAM_ZH[stripped];
   if(TEAM_ZH_EXTRA[n]) return TEAM_ZH_EXTRA[n];
   if(TEAM_ZH_EXTRA[stripped]) return TEAM_ZH_EXTRA[stripped];
-  var parts=stripped.split(/[\s-]+/).filter(Boolean);
-  var out=parts.map(function(w){
-    if(WORD_ZH[w]!=null) return WORD_ZH[w];
-    if(TEAM_ZH[w]) return TEAM_ZH[w];
-    if(TEAM_ZH_EXTRA[w]) return TEAM_ZH_EXTRA[w];
-    return zhTranslit(w);
-  }).join("");
-  return out || "未查證";
+  var parts = stripped.split(/[\s-]+/).filter(Boolean);
+  var allKnown = parts.length > 0 && parts.every(function(w){
+    return WORD_ZH[w] != null || TEAM_ZH[w] || TEAM_ZH_EXTRA[w]; });
+  if(allKnown){
+    var out = parts.map(function(w){
+      return WORD_ZH[w] != null ? WORD_ZH[w] : (TEAM_ZH[w] || TEAM_ZH_EXTRA[w]); }).join("");
+    if(out && out.length <= 12) return out;
+  }
+  return n; /* 沒譯名：英文原名，可直接對照娛樂城搜尋 */
 }
 function zhStatus(d){
   var t=String(d||"");
   t=t.replace(/Halftime/gi,"中場休息").replace(/Final/gi,"已結束").replace(/Postponed/gi,"延期")
      .replace(/Canceled|Cancelled/gi,"取消").replace(/Delayed/gi,"延遲").replace(/Scheduled/gi,"未開賽")
-     .replace(/(\d+)(st|nd|rd|th) Quarter/gi,"第$1節").replace(/Q(\d)/gi,"第$1節")
+     .replace(/End of (\d+)(st|nd|rd|th)/gi,"第$1節結束").replace(/- (\d+)(st|nd|rd|th)/gi,"- 第$1節").replace(/(\d+)(st|nd|rd|th) Quarter/gi,"第$1節").replace(/Q(\d)/gi,"第$1節")
      .replace(/Mon|Monday/gi,"週一").replace(/Tue|Tuesday/gi,"週二").replace(/Wed|Wednesday/gi,"週三")
      .replace(/Thu|Thursday/gi,"週四").replace(/Fri|Friday/gi,"週五").replace(/Sat|Saturday/gi,"週六").replace(/Sun|Sunday/gi,"週日")
      .replace(/Jan(uary)?/gi,"1月").replace(/Feb(ruary)?/gi,"2月").replace(/Mar(ch)?/gi,"3月").replace(/Apr(il)?/gi,"4月")
@@ -1988,11 +2037,14 @@ function pickCard(side, rank, isWatch){
       (isWatch ? gateFailReason(side) : side.verdict.label) + '</span></div>' +
     '<div class="pick-main"><div class="pick-info">' +
       '<div class="pick-name">' + esc(side.label) + '</div>' +
-      '<div class="pick-sub">' + esc(g.awayZh) + " 對 " + esc(g.homeZh) + "・" +
+      '<div class="pick-sub">' + esc(g.league) + "・" + esc(g.awayZh) + " 對 " + esc(g.homeZh) + "（主）・" +
       (g.state === "in"
         ? "比賽中 " + esc(g.awayScore) + " : " + esc(g.homeScore) +
           (g.statusDetail ? "（" + esc(zhStatus(g.statusDetail)) + "）" : "")
-        : fmtDay(g.date) + " 開打") + "</div>" +
+        : fmtDay(g.date) + " 開打") +
+      ((g.awayZh !== g.away || g.homeZh !== g.home)
+        ? '<br><span class="en">娛樂城對照：' + esc(g.away) + " vs " + esc(g.home) + "</span>" : "") +
+      "</div>" +
       '<div class="pick-nums"><span>' + (side.oddsEst ? "推估賠率" : "賠率") + ' <b class="mono">' + side.odds.toFixed(2) + '</b></span>' +
       (side.oddsEst && side.minOdds ? '<span>最低可下 <b class="mono goldtx">' + side.minOdds.toFixed(2) + '</b></span>' : "") +
       '<span>期望值 <b class="mono ' + (side.ev >= 0 ? "pos" : "neg") + '">' + signedPct(side.ev, 2) + '</b></span>' +
@@ -2011,7 +2063,7 @@ function pickCard(side, rank, isWatch){
 function oddsRow(g, sides, best, pregameOnly){
   var o = g.odds || g.preOdds;
   var preTag = (!g.odds && g.preOdds) ? "（賽前盤）" : "";
-  if(!o) return '<div class="oddsrow"><div class="mktcol"><div class="mktlab">獨贏</div>' +
+  if(!o) return '<div class="oddsrow"><div class="mktcol"><div class="mktlab">全場獨贏</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">讓分</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">大小分</div>' +
     '<div class="ocell none">賠率未開</div></div></div>';
@@ -2044,8 +2096,121 @@ function oddsRow(g, sides, best, pregameOnly){
     : '<div class="ocell none">未開盤</div>';
   return '<div class="oddsrow">' +
     '<div class="mktcol"><div class="mktlab">獨贏' + preTag + '</div>' + mlCells + '</div>' +
-    '<div class="mktcol"><div class="mktlab">讓分</div>' + spCells + '</div>' +
-    '<div class="mktcol"><div class="mktlab">大小分</div>' + totCells + '</div></div>';
+    '<div class="mktcol"><div class="mktlab">全場讓分</div>' + spCells + '</div>' +
+    '<div class="mktcol"><div class="mktlab">全場大小分</div>' + totCells + '</div></div>';
+}
+
+/* 娛樂城式比賽列：左隊名+比分，右全場讓分/全場大小格子，推薦邊高亮標勝率 */
+function boardHeadHtml(){
+  return '<div class="board-head"><span>比賽</span><span>全場讓分</span><span>全場大小分</span></div>';
+}
+function boardRow(g, sides, best, started){
+  var findSide = function(market, pred){
+    for(var i = 0; i < sides.length; i++)
+      if(sides[i].market === market && pred(sides[i])) return sides[i];
+    return null;
+  };
+  var spA = findSide("讓分", function(x){ return x.label.indexOf(g.awayZh) === 0; });
+  var spH = findSide("讓分", function(x){ return x.label.indexOf(g.homeZh) === 0; });
+  var totO = findSide("大小分", function(x){ return x.label.indexOf("大 ") === 0; });
+  var totU = findSide("大小分", function(x){ return x.label.indexOf("小 ") === 0; });
+  var cell = function(lineTxt, side){
+    if(!side || side.odds == null || !isFinite(side.odds))
+      return '<div class="bcell none">' + esc(lineTxt || "未開盤") + '</div>';
+    var isRec = !started && best && side === best;
+    var dim = side.p < 0.50;
+    return '<div class="bcell' + (isRec ? " rec" : "") + (dim ? " dim" : "") + '">' +
+      '<span class="ln">' + esc(lineTxt) + (side.oddsEst ? "・推估" : "") + '</span>' +
+      '<span class="od mono">' + side.odds.toFixed(2) + '</span>' +
+      '<span class="wp">' + (isRec ? "推薦・" : "") + "勝率 " + pct(side.p, 0) +
+      (dim ? "・不報" : "") + '</span></div>';
+  };
+  var lineOf = function(side, fallback){
+    if(side && side.line != null) return fmtLine(side.line);
+    var m = side && String(side.label).match(/([+-]?\d+(?:\.\d+)?)\s*$/);
+    return m ? fmtLine(parseFloat(m[1])) : fallback;
+  };
+  var totLine = totO ? String(totO.label).match(/大\s*([0-9.]+)/) : null;
+  totLine = totLine ? totLine[1] : "";
+  var live = g.state === "in";
+  var stTxt = live ? (zhStatus(g.statusDetail) || "比賽中")
+    : started ? fmtDay(g.date) + " 已開打" : fmtDay(g.date) + " 開打";
+  var enLine = (g.awayZh !== g.away || g.homeZh !== g.home)
+    ? '<div class="en">' + esc(g.away) + " vs " + esc(g.home) + '</div>' : "";
+  var recStrip = (!started && best)
+    ? '<div class="rec-strip">推薦：' + esc(best.market) + "・" + esc(best.label) +
+      "・勝率 " + pct(best.p, 1) + "・賠率 " + best.odds.toFixed(2) +
+      (best.oddsEst && best.minOdds ? "・最低可下 " + best.minOdds.toFixed(2) : "") + '</div>'
+    : "";
+  return '<div class="board-row"><div class="board-teams">' +
+    '<div class="bt"><span class="nm">' + esc(g.homeZh) + '</span><span class="home-tag">（主）</span>' +
+    (live || g.state === "post" ? '<span class="sc mono">' + esc(g.homeScore) + '</span>' : "") + '</div>' +
+    '<div class="bt"><span class="nm">' + esc(g.awayZh) + '</span>' +
+    (live || g.state === "post" ? '<span class="sc mono">' + esc(g.awayScore) + '</span>' : "") + '</div>' +
+    enLine +
+    '<div class="st' + (live ? "" : " pre") + '">' + esc(stTxt) +
+    (g.homeRec ? "・戰績 " + esc(g.awayRec || "—") + " / " + esc(g.homeRec) : "") + '</div>' +
+    '</div>' +
+    '<div class="board-col">' + cell(lineOf(spH, "主隊"), spH) + cell(lineOf(spA, "客隊"), spA) + '</div>' +
+    '<div class="board-col">' + cell("大 " + totLine, totO) + cell("小 " + totLine, totU) + '</div>' +
+    '</div>' + recStrip;
+}
+/* 節比分表（圖3）：籃球 1 2 3 4 OT 總分；足球上/下半；棒球逐局 */
+function scoreTable(g){
+  var hl = g.homeLines || [], al = g.awayLines || [];
+  if(g.state === "pre" && !hl.length && !al.length) return "";
+  var cols, n;
+  if(g.sport === "soccer"){ cols = ["上半", "下半"]; n = 2; }
+  else if(g.sport === "mlb"){ n = Math.max(9, hl.length, al.length);
+    cols = []; for(var i = 1; i <= n; i++) cols.push(String(i)); }
+  else { n = Math.max(5, hl.length, al.length); cols = ["1", "2", "3", "4", "OT"];
+    for(var j = 6; j <= n; j++) cols.push("OT" + (j - 4)); }
+  var row = function(name, lines, total){
+    var tds = "";
+    for(var k = 0; k < n; k++)
+      tds += "<td>" + (lines[k] == null ? "—" : esc(lines[k])) + "</td>";
+    return '<tr><td class="tm">' + esc(name) + '</td>' + tds +
+      '<td class="tot mono">' + esc(total) + '</td></tr>';
+  };
+  return '<div class="score-wrap"><table class="score"><tr><th style="text-align:left">隊伍</th>' +
+    cols.map(function(c){ return "<th>" + c + "</th>"; }).join("") + "<th>總分</th></tr>" +
+    row(g.homeZh + "（主）", hl, g.homeScore) + row(g.awayZh, al, g.awayScore) +
+    "</table></div>";
+}
+/* 全部市場摺疊：全場 / 第一節 / 半場 / 前五局 / 第一局 */
+function marketFolds(g, sides, best, started){
+  var groups = g.sport === "soccer"
+    ? [["全場", ["獨贏", "讓分", "大小分"]], ["半場", ["半場獨贏", "半場讓分", "半場大小分"]]]
+    : g.sport === "mlb"
+    ? [["全場", ["獨贏", "讓分", "大小分"]],
+       ["前五局", ["前五局獨贏", "前五局讓分", "前五局大小分"]],
+       ["第一局", ["第一局得分"]]]
+    : [["全場", ["獨贏", "讓分", "大小分"]],
+       ["第一節", ["第一節獨贏", "第一節讓分", "第一節大小分"]],
+       ["上半場", ["半場獨贏", "半場讓分", "半場大小分"]]];
+  return groups.map(function(gr){
+    var ms = sides.filter(function(x){ return gr[1].indexOf(x.market) >= 0; });
+    if(!ms.length) return "";
+    var key = g.sport + ":" + g.id + ":" + gr[0];
+    var open = (key in OPEN_WHY) ? OPEN_WHY[key] : gr[0] === "全場";
+    var body = ms.map(function(sd){
+      var dim = sd.p < 0.50;
+      return '<div class="side' + (best === sd && !started ? " best" : "") + (dim ? " dim" : "") + '">' +
+        '<div class="nm">' + esc(sd.market) + "・" + esc(sd.label) + '<small>' +
+        (sd.oddsEst ? "推估賠率 " : "賠率 ") + sd.odds.toFixed(2) +
+        (sd.oddsEst && sd.minOdds ? "・最低可下 " + sd.minOdds.toFixed(2) : "") + "・" +
+        (dim ? "不報（勝率未滿 50%）" : reportable(sd) ? sd.verdict.label : gateFailReason(sd)) +
+        '</small></div>' +
+        '<div><div class="bar"><i style="width:' + (sd.p * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="barlab">勝率 ' + pct(sd.p, 1) + "・保守 " + pct(sd.pLow, 0) +
+        "（兩平 " + pct(sd.breakeven, 0) + "）</div></div>" +
+        '<div class="ev">期望值<br><b class="mono ' + (sd.ev >= 0 ? "pos" : "neg") + '">' +
+        signedPct(sd.ev) + '</b></div></div>';
+    }).join("");
+    return '<details class="why mktfold" data-why-key="' + esc(key) + '"' + (open ? " open" : "") +
+      '><summary>' + gr[0] + "市場（" + ms.length + ' 邊）</summary><div class="why-body">' +
+      body + "</div></details>";
+  }).join("");
 }
 function liveCard(g, sides, best, now){
   var derived = g.state !== "in"; /* 快照裡未開賽、但開賽時間已到 */
@@ -2088,18 +2253,15 @@ function liveCard(g, sides, best, now){
     return esc(x.label) + " 勝率 " + pct(x.p, 0) + "・推估賠率 " + x.odds.toFixed(2) +
       (reportable(x) ? "・達標" : "・" + gateFailReason(x)); }).join("；");
   var searchText = (g.home + " " + g.away + " " + g.homeZh + " " + g.awayZh + " " + g.league).toLowerCase();
-  return '<article class="livegame" id="live-game-' + g.sport + "-" + g.id +
-    '" data-search="' + esc(searchText) + '">' +
-    '<div class="live-top"><span class="livedot" aria-hidden="true"></span>' +
-    '<span class="tag sport">' + sportZh(g.sport) + "・" + esc(g.league) + '</span>' +
-    '<span class="tag" style="color:var(--red);border-color:rgba(255,138,122,.6)">滾球</span>' +
-    '<span class="live-clock">' + esc(clockTxt) + '</span></div>' +
-    '<div class="live-score"><div class="tm">' + esc(g.awayZh) + '</div>' +
-    '<div class="sc mono">' + scoreHtml + '</div>' +
-    '<div class="tm r">' + esc(g.homeZh) + '</div></div>' +
-    oddsRow(g, sides, best, derived) +
+  var lid = "live-game-" + g.sport + "-" + g.id;
+  return '<details class="game board" id="' + lid + '" data-search="' + esc(searchText) + '"' +
+    (OPEN_GAMES[lid] ? " open" : "") + '><summary>' +
+    boardRow(g, sides, best, derived) + '</summary>' +
+    '<div class="game-body">' + scoreTable(g) +
     '<div class="live-note">' + note + '</div>' +
-    (best ? '<div class="pick-actions">' + addBtnHtml(best, false) + '</div>' : "") + '</article>';
+    marketFolds(g, sides, best, derived) +
+    (best ? '<div class="pick-actions">' + addBtnHtml(best, false) + '</div>' : "") +
+    '</div></details>';
 }
 function gameCard(g, open){
   var res = analyzeGame(g);
@@ -2117,21 +2279,7 @@ function gameCard(g, open){
     : g.odds
     ? '<div class="b" style="color:var(--muted)">本場不報</div><div class="p">無勝率≥50%且達標的邊</div>'
     : '<div class="b" style="color:var(--muted)">賠率未開</div><div class="p">開盤後再分析</div>';
-  var mkOrder = ["獨贏","讓分","大小分","第一節獨贏","第一節讓分","第一節大小分","半場獨贏","半場讓分","半場大小分","前五局獨贏","前五局讓分","前五局大小分","第一局得分"];
-  var markets = mkOrder.map(function(mk){
-    var ms = res.sides.filter(function(s){ return s.market === mk; });
-    if(!ms.length) return "";
-    return '<div class="market"><h4>' + mk + '</h4>' + ms.map(function(s){
-      var dim = s.p < 0.50;
-      return '<div class="side' + (best === s && !started ? " best" : "") + (dim ? " dim" : "") + '">' +
-        '<div class="nm">' + esc(s.label) + '<small>' + (s.oddsEst ? "推估賠率 " : "賠率 ") + s.odds.toFixed(2) + (s.oddsEst && s.minOdds ? "・最低可下 " + s.minOdds.toFixed(2) : "") + "・" +
-          (dim ? "不報（勝率未滿 50%）" : reportable(s) ? s.verdict.label : gateFailReason(s)) + '</small></div>' +
-        '<div><div class="bar"><i style="width:' + (s.p * 100).toFixed(1) + '%"></i></div>' +
-        '<div class="barlab">勝率 ' + pct(s.p, (s.p > 0.495 && s.p < 0.505) ? 2 : 1) +
-        "・保守 " + pct(s.pLow, 0) + "（兩平 " + pct(s.breakeven, 0) + "）</div></div>" +
-        '<div class="ev">期望值<br><b class="mono ' + (s.ev >= 0 ? "pos" : "neg") + '">' + signedPct(s.ev) + '</b></div></div>';
-    }).join("") + '</div>';
-  }).join("");
+  var markets = marketFolds(g, res.sides, best, started);
   var notes = res.notes.map(function(n){ return "<div>" + n + "</div>"; }).join("");
   var ref = best || res.sides.filter(function(s){ return s.p >= 0.50; })
     .sort(function(a, b){ return b.score - a.score; })[0];
@@ -2144,15 +2292,12 @@ function gameCard(g, open){
   if(ref && ref.warn) notes += '<div class="warn">注意：' + esc(ref.warn) + "</div>";
   if(!g.odds) notes += "<div>這場公開盤口還沒開，刷新後再分析。</div>";
   var searchText = (g.home + " " + g.away + " " + g.homeZh + " " + g.awayZh + " " + g.league).toLowerCase();
-  return '<details class="game" id="game-' + g.sport + "-" + g.id + '" data-search="' + esc(searchText) + '"' + ((open || OPEN_GAMES["game-" + g.sport + "-" + g.id]) ? " open" : "") + '>' +
-    '<summary><div class="g-row"><div class="g-teams">' +
-    '<div class="t"><span class="tag sport">' + sportZh(g.sport) + '</span> ' +
-    esc(g.awayZh) + " 對 " + esc(g.homeZh) + '</div>' +
-    '<div class="m">' + esc(g.league) + "・" + stateTxt +
-      (g.homeRec ? "・戰績 " + esc(g.awayRec || "—") + " / " + esc(g.homeRec) : "") + '</div></div>' +
-    '</div>' +
-    oddsRow(g, res.sides, started ? null : best, started) + '</summary>' +
-     '<div class="game-body">' + markets + '<div class="notes">' + notes + '</div>' +
+  var gid = "game-" + g.sport + "-" + g.id;
+  return '<details class="game board" id="' + gid + '" data-search="' + esc(searchText) + '"' +
+    ((open || OPEN_GAMES[gid]) ? " open" : "") + '><summary>' +
+    boardRow(g, res.sides, started ? null : best, started) + '</summary>' +
+    '<div class="game-body">' + scoreTable(g) + markets +
+    '<div class="notes">' + notes + '</div>' +
     (best && !started ? '<div class="pick-actions">' + addBtnHtml(best, false) + '</div>' : "") +
     '</div></details>';
 }
@@ -2160,10 +2305,11 @@ function leagueBlock(title, games, open, emptyText){
   var pickCount = games.filter(function(g){
     return PICKS.some(function(s){ return s.game.id === g.id && s.game.sport === g.sport; });
   }).length;
-  var body = games.length ? games.map(function(g){ return gameCard(g, false); }).join("")
+  var body = games.length ? boardHeadHtml() + games.map(function(g){ return gameCard(g, false); }).join("")
     : '<div class="empty">' + emptyText + '</div>';
   var lOpen = (title in OPEN_LEAGUES) ? OPEN_LEAGUES[title] : open;
-  return '<details class="league" data-league-key="' + esc(title) + '"' + (lOpen ? " open" : "") + '><summary>' + esc(title) +
+  var dispTitle = title === "美國職籃" ? "NBA美國職籃" : title === "美國職棒" ? "MLB美國職棒" : title;
+  return '<details class="league" data-league-key="' + esc(title) + '"' + (lOpen ? " open" : "") + '><summary>' + esc(dispTitle) +
     (pickCount ? ' <span class="tag rec">精選 ' + pickCount + ' 場</span>' : "") +
     '<span class="cnt">' + games.length + ' 場</span>' +
     '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>' +
@@ -2263,10 +2409,20 @@ function render(data){
     $("livePicksBox").innerHTML = "";
   }
   if(liveGames.length){
-    $("liveBox").innerHTML = liveGames.map(function(g){
-      var sides = g.state === "in" ? (liveSidesByGame[g.sport + g.id] || [])
-        : analyzeGame(g).sides; /* 賽前盤僅供對照，best=null 不高亮、不報 */
-      return liveCard(g, sides, liveBestByGame[g.sport + g.id] || null, now);
+    var liveByLeague = {}, liveLeagueOrder = [];
+    liveGames.forEach(function(g){
+      if(!liveByLeague[g.league]){ liveByLeague[g.league] = []; liveLeagueOrder.push(g.league); }
+      liveByLeague[g.league].push(g);
+    });
+    $("liveBox").innerHTML = liveLeagueOrder.map(function(lg){
+      var disp = lg === "美國職籃" ? "NBA美國職籃" : lg === "美國職棒" ? "MLB美國職棒" : lg;
+      return '<div class="league-bar">' + esc(disp) +
+        '<span class="cnt">' + liveByLeague[lg].length + ' 場滾球</span></div>' + boardHeadHtml() +
+        liveByLeague[lg].map(function(g){
+          var sides = g.state === "in" ? (liveSidesByGame[g.sport + g.id] || [])
+            : analyzeGame(g).sides;
+          return liveCard(g, sides, liveBestByGame[g.sport + g.id] || null, now);
+        }).join("");
     }).join("");
   } else {
     var nextGame = preGames.slice().sort(function(a, b){
@@ -2302,16 +2458,22 @@ function render(data){
   /* 籃球 */
   var nbaPre = preGames.filter(function(g){ return g.sport === "nba"; });
   $("nbaMeta").textContent = nbaPre.length + " 場";
-  $("nbaBox").innerHTML = leagueBlock("籃球", nbaPre, true,
-    "未開賽區目前沒有 NBA 賽事（已開打的在滾球區）。");
+  var bbLeagues = LEAGUE_DEFS.filter(function(d){ return d[2] === "nba"; })
+    .map(function(d){ return d[1]; })
+    .filter(function(lg){ return nbaPre.some(function(g){ return g.league === lg; }); });
+  $("nbaBox").innerHTML = bbLeagues.length
+    ? bbLeagues.map(function(lg){
+        return leagueBlock(lg, nbaPre.filter(function(g){ return g.league === lg; }),
+          lg === "美國職籃", ""); }).join("")
+    : leagueBlock("美國職籃", [], true, "未開賽區目前沒有籃球賽事（已開打的在滾球區）。");
   /* 足球依聯賽收縮：有精選的聯賽自動展開，其餘收起 */
   var soccerHtml = SOCCER_LEAGUES.map(function(lg){
     var games = preGames.filter(function(g){ return g.sport === "soccer" && g.leagueCode === lg.code; });
+    if(!games.length) return "";
     var hasPick = games.some(function(g){
       return PICKS.some(function(s){ return s.game.id === g.id; }); });
-    return leagueBlock(lg.name, games, hasPick,
-      lg.name + "未開賽區目前沒有賽事（已開打的在滾球區）。");
-  }).join("");
+    return leagueBlock(lg.name, games, hasPick, "");
+  }).join("") || leagueBlock("足球", [], true, "未開賽區目前沒有足球賽事（已開打的在滾球區）。");
   $("soccerBox").innerHTML = soccerHtml;
   /* 棒球 */
   var mlbPre = preGames.filter(function(g){ return g.sport === "mlb"; });
@@ -2321,8 +2483,16 @@ function render(data){
   $("mlbBox").innerHTML =
     (mlbFar ? '<div class="banner show">美職休賽季，下一批 ' + fmtTime(mlbFirst.date) +
       '，賠率未開。中職／日職／韓職請用手算。</div>' : "") +
-    leagueBlock("美職 MLB", mlbPre, !mlbFar, "未開賽區目前沒有美職賽事（已開打的在滾球區）。") +
-    '';
+    (function(){
+      var bl = LEAGUE_DEFS.filter(function(d){ return d[2] === "mlb"; })
+        .map(function(d){ return d[1]; })
+        .filter(function(lg){ return mlbPre.some(function(g){ return g.league === lg; }); });
+      return bl.length
+        ? bl.map(function(lg){
+            return leagueBlock(lg, mlbPre.filter(function(g){ return g.league === lg; }),
+              lg === "美國職棒", ""); }).join("")
+        : leagueBlock("美國職棒", [], !mlbFar, "未開賽區目前沒有棒球賽事（已開打的在滾球區）。");
+    })();
   /* 狀態列 */
   var deepCut = ALL_SIDES.filter(isDeepSpread).length;
   var segCount = ALL_SIDES.filter(function(s){ return s.seg; }).length;
@@ -2397,6 +2567,17 @@ function bindPickButtons(){
   });
 }
 function bindModeButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sport-jump]"), function(btn){
+    if(btn._bound) return; btn._bound = 1;
+    btn.addEventListener("click", function(){
+      var id = btn.getAttribute("data-sport-jump");
+      if(MODE === "live" && id === "picks"){
+        $("liveZone").scrollIntoView({ behavior: "smooth", block: "start" }); return;
+      }
+      setMode("pre");
+      var el = $(id); if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
   Array.prototype.forEach.call(document.querySelectorAll("[data-mode-pre]"), function(btn){
     btn.addEventListener("click", function(){
       setMode("pre");
@@ -2463,7 +2644,12 @@ function segDone(e, g){
   if(sp.seg === "inn1") return per >= 2;
   return false;
 }
-function teamMatch(a,b){ return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
+function teamMatch(a,b){
+  if(!a || !b) return false;
+  var norm = function(x){ return String(x).replace(/七六人/g, "76人"); };
+  a = norm(a); b = norm(b);
+  return a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0;
+}
 /* 亞盤損益（每注 1 單位）：四分之一盤拆兩半，含半贏/半輸/走盤 */
 function asianProfit(margin, odds){
   if(Math.abs(Math.round(margin * 4)) % 2 === 1)
