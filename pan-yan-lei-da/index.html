@@ -690,7 +690,7 @@ function mkSide(game, market, label, p, odds, reasons, warn, opts){
     breakeven: 1 / odds, verdict: v, reasons: reasons || [], warn: warn || null,
     unc: unc, pLow: pLow, evLow: pLow * odds - 1, stake: stake,
     checks: opts.checks || [], noSignal: !!opts.noSignal, disagree: !!opts.disagree,
-    line: line, seg: opts.seg || null, oddsEst: !!opts.oddsEst,
+    line: line, seg: opts.seg || null, oddsEst: !!opts.oddsEst, liveEst: !!opts.liveEst,
     minOdds: opts.minOdds != null ? opts.minOdds : null,
     completeness: opts.checks && opts.checks.length
       ? opts.checks.filter(function(c){ return c.ok; }).length / opts.checks.length : 0,
@@ -992,7 +992,11 @@ function parseClockMin(clock){ /* "5:32" -> 5.53 分鐘 */
    門檻與未開賽相同：勝率≥58%、保守≥53%、EV≥+2%、完整度≥80%、深盤不推、同場一邊 */
 function analyzeLive(g){
   var sides = [], notes = [];
-  if(g.state !== "in" || !g.odds) return { sides: sides, notes: notes };
+  if(g.state !== "in") return { sides: sides, notes: notes };
+  /* 2026-12-18 ASD「滾球都沒有」：ESPN 進行中場次 scoreboard 賠率為 null，
+     舊版直接跳過整場、滾球邊=0。改走 analyzeLiveEst：賽前盤(summary
+     pickcenter)+即時比分+剩餘時間推估，標推估盤口+最低可下賠率。 */
+  if(!g.odds) return analyzeLiveEst(g);
   var o = g.odds, H = g.homeZh, A = g.awayZh;
   var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
   if(!isFinite(hs) || !isFinite(as)) return { sides: sides, notes: notes };
@@ -1158,9 +1162,10 @@ function segSide(g, market, label, pMkt, pRaw, reasons, warn, opts){
   var unc = opts.unc != null ? opts.unc : 0.045;
   var o2 = { unc: unc, checks: opts.checks || [], noSignal: !!opts.noSignal,
     line: opts.line != null ? opts.line : null, seg: opts.seg || null,
-    oddsEst: true, minOdds: Math.round((1.02 / Math.max(p, 0.01)) * 100) / 100 };
+    oddsEst: true, liveEst: !!opts.liveEst,
+    minOdds: Math.round((1.02 / Math.max(p, 0.01)) * 100) / 100 };
   var r = (reasons || []).concat([
-    "推估盤口・賠率未查證（ESPN 無分段賠率，由全場市場推估）",
+    opts.estReason || "推估盤口・賠率未查證（ESPN 無分段賠率，由全場市場推估）",
     "娛樂城實際賠率 ≥ " + o2.minOdds.toFixed(2) + " 才達期望值門檻，低於就不要下"]);
   return mkSide(g, market, label, p, odds, r, warn, o2);
 }
@@ -1188,11 +1193,198 @@ function segModelH(g, dvH){
   return { modelH: clamp(dvH + adj + formAdj + injAdj, 0.02, 0.98),
     signal: signal, hasForm: !!(fH && fA), fH: fH, fA: fA };
 }
+/* 滾球無即時賠率（ESPN scoreboard 進行中 odds=null，2026-12-18 實查）：
+   用賽前盤（summary pickcenter）去水當先驗＋即時比分＋剩餘時間/分鐘/局數
+   推估即時勝率與公平賠率，標「推估盤口・賠率未查證」＋最低可下賠率，
+   娛樂城實際賠率達門檻才下。賽前盤也查不到時用主客場戰績當先驗，
+   完整度缺項降信心、不進精選，但邊照算不跳過。門檻與未開賽相同。 */
+var LIVE_EST_REASON = "推估盤口・賠率未查證（ESPN 無滾球賠率，賽前盤＋比分＋剩餘時間推估）";
+function liveFallbackOdds(g){
+  var sm = segModelH(g, 0.5);
+  var dvH = sm.signal != null ? clamp(0.5 + (sm.signal - 0.5) * 0.8, 0.2, 0.8) : 0.5;
+  if(g.sport === "soccer"){
+    var dvD = 0.26, dvA = Math.max(0.05, 1 - dvH - dvD);
+    return { mlH: 1 / (dvH * 1.05), mlD: 1 / (dvD * 1.05), mlA: 1 / (dvA * 1.05),
+      spLine: dvH >= 0.5 ? -0.5 : 0.5, spH: 1.91, spA: 1.91,
+      totLine: 2.5, totOver: 1.91, totUnder: 1.91, fallback: true };
+  }
+  var tot = g.sport === "nba" ? 224.5 : 8.5;
+  var sd0 = g.sport === "nba" ? 12 : 3.1;
+  return { mlH: 1 / (dvH * 1.035), mlA: 1 / ((1 - dvH) * 1.035), mlD: null,
+    spLine: -Math.round(sd0 * phiInv(clamp(dvH, 0.02, 0.98)) * 2) / 2 || -0.5,
+    spH: 1.91, spA: 1.91, totLine: tot, totOver: 1.91, totUnder: 1.91, fallback: true };
+}
+function analyzeLiveEst(g){
+  var sides = [], notes = [];
+  var o = g.preOdds || liveFallbackOdds(g);
+  var hasPre = !!g.preOdds;
+  var H = g.homeZh, A = g.awayZh;
+  var hs = parseFloat(g.homeScore), as = parseFloat(g.awayScore);
+  if(!isFinite(hs) || !isFinite(as)) return { sides: sides, notes: notes };
+  var warn = "滾球推估盤，娛樂城實際賠率達最低可下才下，賠率變動快";
+  var diff = hs - as;
+  var scoreTxt = "比分 " + A + " " + as + " : " + hs + " " + H +
+    (g.statusDetail ? "（" + zhStatus(g.statusDetail) + "）" : "");
+  var base = { liveEst: true, estReason: LIVE_EST_REASON };
+  if(g.sport === "nba" && o.mlH && o.mlA){
+    var dv = devig([o.mlH, o.mlA]);
+    var period = g.period || null, clockMin = parseClockMin(g.clock || g.displayClock);
+    var remMin = (period && clockMin != null)
+      ? Math.max(0, (4 - Math.min(period, 4)) * 12 + clockMin) : null;
+    var checks = [
+      { label: "即時比分", ok: true }, { label: "比賽時間", ok: remMin != null },
+      { label: "賽前盤口", ok: hasPre }, { label: "市場去水", ok: hasPre },
+      { label: "滾球賠率未查證", ok: false }];
+    var rem = remMin == null ? 24 : Math.max(remMin, 0.5);
+    var mu = 12 * phiInv(clamp(dv[0], 0.02, 0.98));
+    var expMargin = diff + mu * rem / 48;
+    var sd = Math.max(12 * Math.sqrt(rem / 48), 1);
+    var pMktH = phi(expMargin / sd);
+    var sm = segModelH(g, dv[0]);
+    var adj = clamp(0.5 * (sm.modelH - dv[0]), -0.03, 0.03) * Math.sqrt(rem / 48);
+    var opts = Object.assign({}, base, { unc: 0.042, checks: checks,
+      noSignal: remMin == null || remMin <= 0.5 });
+    var r = [scoreTxt, "賽前市場去水 " + H + " " + pct(dv[0], 0) +
+      "，剩約 " + rem.toFixed(0) + " 分鐘，比分差＋剩餘時間推估即時勝率"];
+    segPair(sides, g, "獨贏", H + " 獨贏", A + " 獨贏", pMktH, pMktH + adj, r, warn, opts);
+    var lineH = -Math.round(expMargin * 2) / 2;
+    if(lineH === 0) lineH = expMargin >= 0 ? -0.5 : 0.5;
+    var pCov = phi((expMargin + lineH) / sd);
+    segPair(sides, g, "讓分", H + " " + fmtLine(lineH), A + " " + fmtLine(-lineH),
+      pCov, pCov + adj, r, warn, opts, lineH);
+    var elapsed = Math.max(48 - rem, 1), paceTot = (hs + as) / elapsed * 48;
+    var totBase = o.totLine || paceTot;
+    var expTotMkt = (hs + as) + totBase * rem / 48;
+    var expTotRaw = (hs + as) + clamp(paceTot, totBase * 0.8, totBase * 1.25) * rem / 48;
+    var totLine = Math.round(expTotMkt * 2) / 2;
+    var sdT = Math.max(17 * Math.sqrt(rem / 48), 1.5);
+    segPair(sides, g, "大小分",
+      "大 " + totLine + "（" + A + "對" + H + "）", "小 " + totLine + "（" + A + "對" + H + "）",
+      phi((expTotMkt - totLine) / sdT), phi(((expTotMkt + expTotRaw) / 2 - totLine) / sdT),
+      r.concat(["本場得分速率推估全場約 " + paceTot.toFixed(0) + " 分"]), warn, opts, totLine);
+    return { sides: sides, notes: notes };
+  }
+  if(g.sport === "soccer" && o.mlH && o.mlD && o.mlA){
+    var dv3 = devig([o.mlH, o.mlD, o.mlA]); /* 主、和、客 */
+    var mm = String(g.clock || g.displayClock || g.statusDetail || "").match(/(\d{1,3})/);
+    var minute = mm ? Number(mm[1]) : null;
+    var hasInd = !!(g.homeStats && g.awayStats && g.leagueAvg) || !!(g.formHome && g.formAway);
+    var checks3 = [
+      { label: "即時比分", ok: true }, { label: "比賽分鐘", ok: minute != null },
+      { label: "賽前盤口", ok: hasPre }, { label: "攻防資料", ok: hasInd },
+      { label: "滾球賠率未查證", ok: false }];
+    var min2 = minute == null ? 45 : minute;
+    var remFrac = clamp((90 - min2) / 90, 0.02, 1);
+    var tot = o.totLine || 2.5;
+    var share = clamp(0.5 + (dv3[0] - dv3[2]) * 0.55, 0.2, 0.8);
+    var lamHM = tot * share, lamAM = tot * (1 - share), lamH = lamHM, lamA = lamAM;
+    if(g.homeStats && g.awayStats && g.leagueAvg){
+      var avg = g.leagueAvg;
+      var rate = function(v, gp){ return (v + avg * 4) / (gp + 4); };
+      var lhInd = avg * (rate(g.homeStats.gf, g.homeStats.gp) / avg) *
+                  (rate(g.awayStats.ga, g.awayStats.gp) / avg) * 1.12;
+      var laInd = avg * (rate(g.awayStats.gf, g.awayStats.gp) / avg) *
+                  (rate(g.homeStats.ga, g.homeStats.gp) / avg) * 0.92;
+      lamH = lamHM * clamp(0.65 + 0.35 * lhInd / Math.max(lamHM, 0.1), 0.88, 1.12);
+      lamA = lamAM * clamp(0.65 + 0.35 * laInd / Math.max(lamAM, 0.1), 0.88, 1.12);
+    }
+    var probs = function(lh, la){
+      var ph = 0, pd = 0, pa = 0, dist = {};
+      for(var i = 0; i <= 7; i++) for(var j = 0; j <= 7; j++){
+        var pr = pois(i, lh) * pois(j, la);
+        if(hs + i > as + j) ph += pr;
+        else if(hs + i === as + j) pd += pr; else pa += pr;
+        var t = hs + as + i + j; dist[t] = (dist[t] || 0) + pr;
+      }
+      return { ph: ph, pd: pd, pa: pa, dist: dist };
+    };
+    var pm = probs(lamHM * remFrac, lamAM * remFrac);
+    var pr2 = probs(lamH * remFrac, lamA * remFrac);
+    var opts3 = Object.assign({}, base, { unc: 0.045, checks: checks3,
+      noSignal: minute == null || minute >= 89, vig: 1.05 });
+    var r3 = [scoreTxt, "賽前市場去水 " + H + " " + pct(dv3[0], 0) + "／和 " +
+      pct(dv3[1], 0) + "／" + pct(dv3[2], 0) + "，第 " + min2 +
+      " 分鐘，剩餘期望進球 " + (lamH * remFrac).toFixed(2) + " : " +
+      (lamA * remFrac).toFixed(2) + "（卜瓦松推估）"];
+    sides.push(segSide(g, "獨贏", H + " 獨贏", pm.ph, pr2.ph, r3, warn, opts3));
+    sides.push(segSide(g, "獨贏", "和局", pm.pd, pr2.pd, r3, warn, opts3));
+    sides.push(segSide(g, "獨贏", A + " 獨贏", pm.pa, pr2.pa, r3, warn, opts3));
+    var diffLam = (lamHM - lamAM) * remFrac + diff;
+    var lineHS = clamp(-Math.round(diffLam * 4) / 4, -2.5, 2.5);
+    var coverP = function(lh, la){
+      var win = 0, push = 0;
+      for(var i = 0; i <= 7; i++) for(var j = 0; j <= 7; j++){
+        var pr = pois(i, lh) * pois(j, la);
+        var d = (hs + i) - (as + j) + lineHS;
+        if(d > 0) win += pr; else if(d === 0) push += pr;
+      }
+      return win + 0.5 * push;
+    };
+    segPair(sides, g, "讓分", H + " " + fmtLine(lineHS), A + " " + fmtLine(-lineHS),
+      coverP(lamHM * remFrac, lamAM * remFrac), coverP(lamH * remFrac, lamA * remFrac),
+      r3, warn, Object.assign({}, opts3, { vig: 1.035 }), lineHS);
+    var expTot = tot * remFrac + hs + as;
+    var totLineS = clamp(Math.round(expTot * 2) / 2, 0.5, 7.5);
+    var overP = function(dist){
+      var over = 0, push = 0;
+      Object.keys(dist).forEach(function(t){
+        if(Number(t) > totLineS) over += dist[t];
+        else if(Number(t) === totLineS) push += dist[t];
+      });
+      return over + 0.5 * push;
+    };
+    segPair(sides, g, "大小分",
+      "大 " + totLineS + "（" + A + "對" + H + "）", "小 " + totLineS + "（" + A + "對" + H + "）",
+      overP(pm.dist), overP(pr2.dist), r3, warn,
+      Object.assign({}, opts3, { vig: 1.035 }), totLineS);
+    return { sides: sides, notes: notes };
+  }
+  if(g.sport === "mlb" && o.mlH && o.mlA){
+    var dvb = devig([o.mlH, o.mlA]);
+    var im = String(g.statusDetail || "").match(/(\d{1,2})(?:st|nd|rd|th)/i);
+    var inning = im ? Number(im[1]) : (g.period || null);
+    var checksB = [
+      { label: "即時比分", ok: true }, { label: "局數", ok: inning != null },
+      { label: "賽前盤口", ok: hasPre }, { label: "市場去水", ok: hasPre },
+      { label: "滾球賠率未查證", ok: false }];
+    var inn = inning == null ? 5 : inning;
+    var remInn = Math.max(9 - inn + 0.5, 0.5);
+    var muB = 3.1 * phiInv(clamp(dvb[0], 0.02, 0.98));
+    var expMarginB = diff + muB * remInn / 9;
+    var sdB = Math.max(3.1 * Math.sqrt(remInn / 9), 0.5);
+    var pMktHB = phi(expMarginB / sdB);
+    var smb = segModelH(g, dvb[0]);
+    var adjB = clamp(0.5 * (smb.modelH - dvb[0]), -0.03, 0.03) * Math.sqrt(remInn / 9);
+    var optsB = Object.assign({}, base, { unc: 0.045, checks: checksB,
+      noSignal: inning == null });
+    var rB = [scoreTxt, "賽前市場去水 " + H + " " + pct(dvb[0], 0) + "，第 " + inn +
+      " 局，比分差＋剩餘局數推估即時勝率"];
+    segPair(sides, g, "獨贏", H + " 獨贏", A + " 獨贏", pMktHB, pMktHB + adjB, rB, warn, optsB);
+    var lineHB = -Math.round(expMarginB * 2) / 2;
+    if(lineHB === 0) lineHB = expMarginB >= 0 ? -0.5 : 0.5;
+    var pCovB = phi((expMarginB + lineHB) / sdB);
+    segPair(sides, g, "讓分", H + " " + fmtLine(lineHB), A + " " + fmtLine(-lineHB),
+      pCovB, pCovB + adjB, rB, warn, optsB, lineHB);
+    var paceB = (hs + as) / Math.max(inn - 0.5, 0.5) * 9;
+    var totBaseB = o.totLine || 8.5;
+    var expTotMB = (hs + as) + totBaseB * remInn / 9;
+    var expTotRB = (hs + as) + clamp(paceB, totBaseB * 0.8, totBaseB * 1.25) * remInn / 9;
+    var totLineB = Math.round(expTotMB * 2) / 2;
+    var sdTB = Math.max(3.2 * Math.sqrt(remInn / 9), 0.6);
+    segPair(sides, g, "大小分",
+      "大 " + totLineB + "（" + A + "對" + H + "）", "小 " + totLineB + "（" + A + "對" + H + "）",
+      phi((expTotMB - totLineB) / sdTB), phi(((expTotMB + expTotRB) / 2 - totLineB) / sdTB),
+      rB, warn, optsB, totLineB);
+    return { sides: sides, notes: notes };
+  }
+  return { sides: sides, notes: notes };
+}
 function analyzeSegments(g){
   var sides = [];
-  if(!g.odds) return sides;
-  var o = g.odds, H = g.homeZh, A = g.awayZh;
   var live = g.state === "in";
+  var o = g.odds || (live ? (g.preOdds || liveFallbackOdds(g)) : null);
+  if(!o) return sides;
+  var H = g.homeZh, A = g.awayZh;
   if(g.state !== "pre" && !live) return sides;
   var warn = live ? "滾球分段盤變動快，下注前核對即時賠率與盤口"
     : "分段盤口為推估，下注前核對娛樂城實際盤口賠率";
@@ -1204,7 +1396,7 @@ function analyzeSegments(g){
     var period = g.period || null, clockMin = parseClockMin(g.clock || g.displayClock);
     var checks = live
       ? [{ label: "即時比分", ok: isFinite(hs) }, { label: "比賽時間", ok: clockMin != null && period != null },
-         { label: "滾球賠率", ok: true }, { label: "分段比分", ok: isFinite(hs) && isFinite(as) },
+         { label: "賽前盤口", ok: !!(g.odds || g.preOdds) }, { label: "分段比分", ok: isFinite(hs) && isFinite(as) },
          { label: "分段賠率未查證", ok: false }]
       : [{ label: "市場去水", ok: true }, { label: "獨立預測", ok: sm.signal != null },
          { label: "近五場狀態", ok: sm.hasForm },
@@ -1304,7 +1496,7 @@ function analyzeSegments(g){
     if(g.formHome && g.formAway) hasInd = true;
     var checksS = live
       ? [{ label: "即時比分", ok: isFinite(hs) }, { label: "比賽分鐘", ok: minute != null },
-         { label: "滾球賠率", ok: true }, { label: "攻防資料", ok: hasInd },
+         { label: "賽前盤口", ok: !!(g.odds || g.preOdds) }, { label: "攻防資料", ok: hasInd },
          { label: "分段賠率未查證", ok: false }]
       : [{ label: "市場去水", ok: true }, { label: "本季攻防", ok: !!(g.homeStats && g.awayStats) },
          { label: "近五場狀態", ok: !!(g.formHome && g.formAway) },
@@ -1373,7 +1565,7 @@ function analyzeSegments(g){
     if(live && (inning == null || inning > 5)) return sides;
     var checksB = live
       ? [{ label: "即時比分", ok: isFinite(hs) }, { label: "局數", ok: inning != null },
-         { label: "滾球賠率", ok: true }, { label: "分段比分", ok: isFinite(hs) && isFinite(as) },
+         { label: "賽前盤口", ok: !!(g.odds || g.preOdds) }, { label: "分段比分", ok: isFinite(hs) && isFinite(as) },
          { label: "分段賠率未查證", ok: false }]
       : [{ label: "市場去水", ok: true }, { label: "獨立預測", ok: smb.signal != null },
          { label: "近五場狀態", ok: smb.hasForm },
@@ -1518,7 +1710,7 @@ function parseEvent(e, def){
     homeZh:zhTeam(home.team.displayName), awayZh:zhTeam(away.team.displayName),
     homeRec:rec(home), awayRec:rec(away), homeSplit:split(home), awaySplit:split(away),
     homeScore:home.score!=null?String(home.score):"0", awayScore:away.score!=null?String(away.score):"0",
-    odds:pickOdds((c.odds||[])[0]), predHome:null,
+    odds:pickOdds((c.odds||[])[0]), preOdds:null, predHome:null,
     injuries:{home:[],away:[]}, b2bHome:false, b2bAway:false };
 }
 var FETCH_STATS={ok:0,fail:0,total:0}; window.FETCH_STATS=FETCH_STATS;
@@ -1606,11 +1798,59 @@ function enrichGames(){
     return poolRun(jobs,8,function(f){ return f(); });
   });
 }
+
+/* 滾球賽前盤：ESPN scoreboard 進行中 odds=null（2026-12-18 實查 NBA 兩場），
+   summary 的 pickcenter 仍有賽前盤（DraftKings），抓來當滾球推估先驗。
+   快取以場次 id 為鍵，30 秒刷新不重抓。 */
+var PREODDS_CACHE = {};
+function parsePickcenter(pc){
+  if(!pc) return null;
+  var h = pc.homeTeamOdds || {}, a = pc.awayTeamOdds || {}, d = pc.drawOdds || {};
+  var out = { mlH: amDec(h.moneyLine), mlA: amDec(a.moneyLine), mlD: amDec(d.moneyLine),
+    spLine: isFinite(parseFloat(pc.spread)) ? parseFloat(pc.spread) : null,
+    spH: amDec(h.spreadOdds), spA: amDec(a.spreadOdds),
+    totLine: isFinite(parseFloat(pc.overUnder)) ? parseFloat(pc.overUnder) : null,
+    totOver: amDec(pc.overOdds), totUnder: amDec(pc.underOdds),
+    provider: (pc.provider && pc.provider.name) || "ESPN" };
+  if(!out.mlH && !out.mlA) return null;
+  return out;
+}
+function fetchLivePreOdds(){
+  var live = LIVE_DATA.nba.concat(LIVE_DATA.soccer, LIVE_DATA.mlb)
+    .filter(function(g){ return g.state === "in" && !g.odds; })
+    .sort(function(a, b){ return (majorLeague(b) ? 1 : 0) - (majorLeague(a) ? 1 : 0); })
+    .slice(0, 40);
+  live.forEach(function(g){ if(PREODDS_CACHE[g.id]) g.preOdds = PREODDS_CACHE[g.id]; });
+  var todo = live.filter(function(g){ return !g.preOdds; });
+  return poolRun(todo, 8, function(g){
+    var url = "https://site.api.espn.com/apis/site/v2/sports/" + g.leaguePath +
+      "/summary?event=" + g.id;
+    var ctl = new AbortController(); var tm = setTimeout(function(){ ctl.abort(); }, 4500);
+    return fetch(url, { signal: ctl.signal }).then(function(r){
+      return r.ok ? r.json() : null;
+    }).then(function(d){
+      clearTimeout(tm);
+      if(!d) return;
+      var po = parsePickcenter((d.pickcenter || [])[0]);
+      if(po){ g.preOdds = po; PREODDS_CACHE[g.id] = po; }
+      if(d.predictor && d.predictor.homeTeam &&
+         isFinite(parseFloat(d.predictor.homeTeam.gameProjection)))
+        g.predHome = parseFloat(d.predictor.homeTeam.gameProjection) / 100;
+      (d.injuries || []).forEach(function(t){
+        var list = (t.injuries || []).map(function(i){
+          return { status: i.status || "", name: (i.athlete && i.athlete.displayName) || "" }; });
+        if(t.team && String(t.team.id) === g.homeId) g.injuries.home = list;
+        if(t.team && String(t.team.id) === g.awayId) g.injuries.away = list;
+      });
+    }).catch(function(){ clearTimeout(tm); });
+  });
+}
 function mergeGames(games){
   var now=Date.now();
   ["nba","soccer","mlb"].forEach(function(k){ LIVE_DATA[k]=LIVE_DATA[k].filter(function(g){
     return g.state!=="post" && !(g.state==="pre" && new Date(g.date).getTime() < now-3600e3); }); });
   games.forEach(function(g){
+    if(PREODDS_CACHE[g.id]) g.preOdds = PREODDS_CACHE[g.id];
     if(g.state==="post") return;
     if(g.state==="pre" && new Date(g.date).getTime() < now-3600e3) return;
     if(g.state==="pre" && new Date(g.date).getTime() > now+6*86400e3) return;
@@ -1640,6 +1880,9 @@ function fetchAllLive(preserveMode){
     return poolRun(jobs,10,function(f){ return f(); });
   }).then(function(lists){
     lists.forEach(mergeGames);
+    return fetchLivePreOdds().catch(function(){});
+  }).then(function(){
+    render(LIVE_DATA);
     return enrichGames().catch(function(){});
   }).then(function(){
     LIVE_DATA.fetchedAt=new Date();
@@ -1751,7 +1994,8 @@ function pickCard(side, rank, isWatch){
 }
 /* 賠率格子一排：獨贏／讓分／大小分三欄，推薦邊綠色高亮，勝率未滿 50% 變灰 */
 function oddsRow(g, sides, best, pregameOnly){
-  var o = g.odds;
+  var o = g.odds || g.preOdds;
+  var preTag = (!g.odds && g.preOdds) ? "（賽前盤）" : "";
   if(!o) return '<div class="oddsrow"><div class="mktcol"><div class="mktlab">獨贏</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">讓分</div>' +
     '<div class="ocell none">賠率未開</div></div><div class="mktcol"><div class="mktlab">大小分</div>' +
@@ -1784,7 +2028,7 @@ function oddsRow(g, sides, best, pregameOnly){
       cell("小 " + o.totLine, o.totUnder, "小 " + o.totLine + "（" + g.awayZh + "對" + g.homeZh + "）")
     : '<div class="ocell none">未開盤</div>';
   return '<div class="oddsrow">' +
-    '<div class="mktcol"><div class="mktlab">獨贏</div>' + mlCells + '</div>' +
+    '<div class="mktcol"><div class="mktlab">獨贏' + preTag + '</div>' + mlCells + '</div>' +
     '<div class="mktcol"><div class="mktlab">讓分</div>' + spCells + '</div>' +
     '<div class="mktcol"><div class="mktlab">大小分</div>' + totCells + '</div></div>';
 }
@@ -1799,11 +2043,19 @@ function liveCard(g, sides, best, now){
   var note;
   if(derived){
     note = "<b>賽前推薦已取消。</b>這裡沒有即時比分，賠率格是賽前盤對照，不報滾球邊；滾球賠率可貼到「手算一場」。";
-  } else if(!g.odds){
-    note = "<b>本場滾球不報</b>：公開來源沒有這場的滾球賠率，沒有賠率就不算期望值，不硬給。";
+  } else if(!g.odds && !sides.length){
+    note = "<b>本場滾球不報</b>：公開來源沒有這場的滾球賠率，賽前盤也查不到，不硬給。";
+  } else if(!g.odds && !best){
+    var topEst = sides.filter(function(x){ return x.p >= 0.50; })
+      .sort(function(a, b){ return b.score - a.score; })[0];
+    note = "<b>滾球推估盤</b>（ESPN 無滾球賠率，賽前盤＋比分推估）：本場未達標不下" +
+      (topEst ? "，最接近「" + esc(topEst.label) + "」勝率 " + pct(topEst.p) +
+        "・推估賠率 " + topEst.odds.toFixed(2) + "・最低可下 " +
+        (topEst.minOdds ? topEst.minOdds.toFixed(2) : "—") + "，" + gateFailReason(topEst) : "") + "。";
   } else if(best){
     note = "<b>滾球推薦：" + esc(best.label) + "</b>・勝率 " + pct(best.p) +
-      "・保守勝率 " + pct(best.pLow) + "・賠率 " + best.odds.toFixed(2) +
+      "・保守勝率 " + pct(best.pLow) + "・" + (best.oddsEst ? "推估賠率 " : "賠率 ") + best.odds.toFixed(2) +
+      (best.oddsEst && best.minOdds ? "・最低可下 " + best.minOdds.toFixed(2) : "") +
       "・期望值 " + signedPct(best.ev) + "・" + best.verdict.label +
       (best.stake > 0 ? "・建議注碼 本金 " + pct(best.stake, 1) : "") +
       "<br>依據：" + esc(best.reasons.join("；"));
@@ -2060,8 +2312,9 @@ function render(data){
   var deepCut = ALL_SIDES.filter(isDeepSpread).length;
   var segCount = ALL_SIDES.filter(function(s){ return s.seg; }).length;
   var segPicks = PICKS.concat(LIVE_PICKS).filter(function(s){ return s.seg; }).length;
+  var liveSideCount = ALL_SIDES.filter(function(s){ return s.game.state === "in"; }).length;
   $("countPill").innerHTML = "達標 <b>" + (PICKS.length + LIVE_PICKS.length) +
-    " 邊</b>・分段市場分析 " + segCount + " 邊（達標 " + segPicks + "）・深盤擋下 " + deepCut + " 邊・同場只推一邊";
+    " 邊</b>・滾球分析 " + liveSideCount + " 邊・分段市場分析 " + segCount + " 邊（達標 " + segPicks + "）・深盤擋下 " + deepCut + " 邊・同場只推一邊";
   $("updatedPill").textContent = "更新 " + fmtTime(data.fetchedAt) + (window.FETCH_STATS ? "・抓取 " + window.FETCH_STATS.ok + "/" + window.FETCH_STATS.total + (window.FETCH_STATS.fail ? "（失敗 " + window.FETCH_STATS.fail + "）" : "") : "");
   bindPickButtons();
   bindModeButtons();
