@@ -263,7 +263,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
           （勝率≥58%、保守勝率≥53%、期望值≥+2%、完整度≥80%、主流聯賽、籃球深盤讓分±10以上不推、同場只推一邊），用比分＋剩餘時間推估勝率，
           與滾球市場去水機率混合、偏離封頂；缺比分時間或滾球賠率就不報。
           分享版快照超過 30 分鐘，滾球精選自動不報，避免照舊比分下注。</li>
-        <li><b>精選門檻</b>（全部要過）：勝率 ≥58%、保守勝率 ≥53%、期望值 ≥+2%、資料完整度 ≥80%、只推主流聯賽（小聯賽資料不足不推）、賠率在 1.50–2.60 之間、
+        <li><b>精選門檻</b>（全部要過）：勝率 ≥58%、保守勝率 ≥53%、期望值 ≥0%（2026-12-19 ASD 要求報牌、回測後放寬，全報達標邊記帳驗證）、資料完整度 ≥80%、只推主流聯賽（小聯賽資料不足不推）、賠率在 1.50–2.60 之間、
           有獨立訊號；<b>籃球讓分絕對值≥10的深盤一律不進精選</b>（受讓方也一樣，垃圾時間/輪休誤差大）；<b>同場只推一邊</b>，程式強制去重只留勝率/EV最高那邊，獨贏＋讓分不會同時推。達標幾邊就報幾邊，不補觀察卡湊數。</li>
         <li><b>保守勝率</b>：模型勝率扣掉誤差後的數字。資料越缺（例如足球沒有傷兵來源）、
           有球員出賽成疑、或預測與市場差距過大，扣得越多。保守勝率未滿 53% 就不進精選。</li>
@@ -284,7 +284,7 @@ details.help>summary{padding:15px 14px;font-size:16px;cursor:pointer}
           檢查清單會標「缺傷兵」，完整度與信心因此較低。</li>
         <li><b>期望值（EV）</b>＝模型勝率 × 賠率 − 1。<b>建議注碼</b>＝四分之一凱利，上限本金 2%，
           虧損時自動縮小，不凹單。</li>
-        <li><b>判定</b>：只有全過精選門檻才標「推薦」；其餘一律觀察或 PASS，不再有負期望值的「謹慎小注」。觀察區只列勝率≥58%、賠率1.50–2.60且期望值≥+1%的邊，低賠率（如香港0.050）與微小優勢不報；觀察區會寫明卡在哪一關。</li>
+        <li><b>判定</b>：只有全過精選門檻才標「推薦」；其餘一律觀察或 PASS，不再有負期望值的「謹慎小注」。觀察區只列勝率≥58%、賠率1.50–2.60且期望值≥+1%的邊（精選已放寬EV≥0全報），低賠率（如香港0.050）不報；觀察區會寫明卡在哪一關。</li>
         <li><b>時效</b>：場次一開打就離開未開賽區、賽前推薦自動取消；資料超過 12 小時精選自動清空，避免照舊盤口下注。
           賠率是公開盤口（DraftKings 經 ESPN），跟你娛樂城的數字可能不同，差距大就用「手算一場」重算。</li>
         <li>這是分析工具，不連娛樂城、不登入、不自動下注，也不保證獲利。長期過盤率能到 55% 就很強；
@@ -553,12 +553,12 @@ function isDeepSpread(side){
 function oddsShowable(s){ /* 賠率<1.50(香港<0.500)或>2.60、最低賠率荒謬值：全路徑不標勝率/不報 */
   return !!(s && isFinite(s.odds) && s.odds >= 1.50 && s.odds <= 2.60 &&
     (!s.minOdds || (isFinite(s.minOdds) && s.minOdds >= 1.50 && s.minOdds <= 2.60))); }
-function wpShowable(s){ return oddsShowable(s) && s.p >= 0.58 && s.ev >= 0.01; }
+function wpShowable(s){ return oddsShowable(s) && s.p >= 0.58 && s.ev >= 0; }
 function verdictOf(p, ev){
   /* 硬規則：勝率未滿 50% 一律不報；推薦標籤與精選門檻一致，
      不再有負EV「謹慎小注」這種半推標籤（魔術獨贏就是這樣輸的）。 */
   if(p < 0.50) return { key:"pass", label:"不報（勝率未滿 50%）" };
-  if(ev >= 0.02 && p >= 0.58) return { key:"rec", label:"推薦" };
+  if(ev >= 0 && p >= 0.58) return { key:"rec", label:"推薦" };
   if(p >= 0.55 && ev >= 0.01) return { key:"watch", label:"最接近・不下" }; /* EV<1%微小優勢不報（0.05%那種） */
   return { key:"pass", label:"PASS（不下）" };
 }
@@ -590,7 +590,7 @@ function mkSide(game, market, label, p, odds, reasons, warn, opts){
     /* 排序以勝率為主、期望值為輔，避免高賠率冷門邊排前面拉低勝率 */
     score: p * 100 + ev * 35 };
 }
-/* 能上精選的門檻見 reportable()：嚴門檻＋深盤排除＋主流聯賽 */
+/* 能上精選的門檻見 reportable()：放寬版EV≥0＋深盤排除＋主流聯賽（2026-12-19） */
 var MAJOR_SOCCER = { "eng.1":1,"esp.1":1,"ger.1":1,"ita.1":1,"fra.1":1,
   "uefa.champions":1,"uefa.europa":1,"ned.1":1,"por.1":1 };
 function majorLeague(g){
@@ -598,10 +598,10 @@ function majorLeague(g){
   return g.leaguePath === "basketball/nba" || g.leaguePath === "baseball/mlb";
 }
 function reportable(s){
-  /* 2026-12-17 檢討後嚴門檻：沙烏地超兩邊58/62%全輸，主因只靠盤口去水、
-     資料沒查齊還推、EV負的也推。現在：勝率與EV都達標、資料完整度≥80%、
-     只推主流聯賽，否則 PASS 不硬推。滾球同門檻。 */
-  return s.p >= 0.58 && s.pLow >= 0.53 && s.ev >= 0.02 && s.evLow >= -0.02 &&
+  /* 2026-12-19 ASD要求報牌，回測後切放寬版：EV≥0（拿掉EV≥+2%與保守EV門檻），
+     勝率≥58%、保守≥53%、完整度≥80%、賠率1.50-2.60、主流、同場一邊、深盤不推不變，
+     全報達標邊+記帳驗證，不只挑勝率最高。滾球同門檻。 */
+  return s.p >= 0.58 && s.pLow >= 0.53 && s.ev >= 0 &&
     s.odds >= 1.50 && s.odds <= 2.60 && !s.noSignal && !isDeepSpread(s) &&
     (s.completeness || 0) >= 0.80 && majorLeague(s.game);
 }
@@ -886,7 +886,7 @@ function parseClockMin(clock){ /* "5:32" -> 5.53 分鐘 */
   return m ? Number(m[1]) + Number(m[2]) / 60 : null;
 }
 /* 滾球分析：比分＋剩餘時間推估，與滾球市場去水混合，偏離封頂；
-   門檻與未開賽相同：勝率≥58%、保守≥53%、EV≥+2%、完整度≥80%、深盤不推、同場一邊 */
+   門檻與未開賽相同（放寬版）：勝率≥58%、保守≥53%、EV≥0、完整度≥80%、深盤不推、同場一邊 */
 function oddsUsable(o, g){
   if(!o) return false;
   var ok = function(v){ return isFinite(v) && v > 1; };
@@ -1091,7 +1091,7 @@ function segSide(g, market, label, pMkt, pRaw, reasons, warn, opts){
   var o2 = { unc: unc, checks: opts.checks || [], noSignal: !!opts.noSignal,
     line: opts.line != null ? opts.line : null, seg: opts.seg || null,
     oddsEst: true, liveEst: !!opts.liveEst,
-    minOdds: (function(){ var m = Math.round((1.02 / Math.max(p, 0.01)) * 100) / 100;
+    minOdds: (function(){ var m = Math.round((1.00 / Math.max(p, 0.01)) /* EV>=0門檻(2026-12-19放寬) */ * 100) / 100;
       return (m >= 1.50 && m <= 2.60) ? m : null; })() };
   var r = (reasons || []).concat([
     opts.estReason || "推估盤口・賠率未查證（ESPN 無分段賠率，由全場市場推估）",
@@ -1948,8 +1948,7 @@ function gateFailReason(side){
   if(side.p < 0.50) return "勝率未滿 50%，不報";
   if(side.pLow < 0.53) return "保守勝率 " + pct(side.pLow) + " 未達精選 53%，不下";
   if(side.p < 0.58) return "勝率 " + pct(side.p) + " 未達精選 58%，不下";
-  if(side.ev < 0.01) return "期望值未達 +1%，微小優勢不報";
-  if(side.ev < 0.02) return "期望值 " + signedPct(side.ev, 2) + " 未達 +2% 門檻，不下";
+  if(side.ev < 0) return "期望值 " + signedPct(side.ev, 2) + " 為負，不下";
   if((side.completeness||0) < 0.80) return "資料未查齊（完整度 " + Math.round((side.completeness||0)*100) + "%），不下";
   if(!majorLeague(side.game)) return "非主流聯賽、資料不足，不推";
   if(side.odds < 1.50 || side.odds > 2.60) return "賠率低於 1.50，不報";
@@ -2828,7 +2827,7 @@ function manualUpdate(){
       ? "這場不下（" + (deepManual ? "深盤讓分 ±" + Math.abs(L.line) + " 不推"
           : best.p < 0.50 ? "勝率未滿 50%，不報"
           : best.p < 0.58 ? "勝率未達精選 58%"
-          : best.ev < 0.02 ? "期望值未達 +2% 門檻"
+          : best.ev < 0 ? "期望值為負"
           : pLow < 0.53 ? "保守勝率未達 53%" : v.label) + "）"
       : v.label + "：" + esc(best.label)) + '</div>' +
     "<p>" + esc(L.A) + " 勝率 " + pct(pA) + "、期望值 " + signedPct(evA) + "；" +
